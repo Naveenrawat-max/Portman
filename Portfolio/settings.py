@@ -28,7 +28,11 @@ SECRET_KEY = config('SECRET_KEY')
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False  # Set to False in production
 
-ALLOWED_HOSTS = ['127.0.0.1','.now.sh','portman-jcmz.onrender.com']  # Change this in production
+# Exact hosts only: wildcards would let a spoofed Host header shape
+# password-reset links. Add more with the ALLOWED_HOSTS env var (comma-separated).
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'portman-jcmz.onrender.com'] + [
+    h.strip() for h in config('ALLOWED_HOSTS', default='').split(',') if h.strip()
+]
 
 
 # Application definition
@@ -162,9 +166,12 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MEDIA_URL ='/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR,'media')
 STATIC_URL = 'static/' 
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+STATICFILES_DIRS = [d for d in [os.path.join(BASE_DIR, 'static')] if os.path.isdir(d)]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 # ---------------------   AUTHENTICATION  ----------------
 LOGIN_URL='login'
 LOGIN_REDIRECT_URL='dashboard'
