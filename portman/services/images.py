@@ -9,6 +9,8 @@ from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_DIMENSION = 2400
+PROFILE_DIMENSION = 800    # photos are shown small; smaller files cost less storage traffic
+PROJECT_DIMENSION = 1280
 MAX_PIXELS = 25_000_000   # decode budget: bigger images are rejected before pixels are loaded
 # Pillow format -> (extension, save kwargs)
 FORMATS = {
@@ -47,10 +49,10 @@ def _open_verified(data, formats=ALLOWED_FORMATS, max_pixels=MAX_PIXELS):
     return fmt, img
 
 
-def _clean_copy(img, fmt):
+def _clean_copy(img, fmt, max_dimension=MAX_DIMENSION):
     """Apply EXIF orientation, bound the size, and copy pixels only (no metadata)."""
     img = ImageOps.exif_transpose(img)
-    img.thumbnail((MAX_DIMENSION, MAX_DIMENSION))
+    img.thumbnail((max_dimension, max_dimension))
     if fmt == 'JPEG' and img.mode != 'RGB':
         img = img.convert('RGB')
     elif img.mode not in ('RGB', 'RGBA', 'L', 'LA'):
@@ -60,12 +62,12 @@ def _clean_copy(img, fmt):
     return clean
 
 
-def process_image(upload):
+def process_image(upload, max_dimension=MAX_DIMENSION):
     """Validate an UploadedFile and return a re-encoded ContentFile with a random name."""
     fmt, img = _open_verified(_read(upload))
     ext, kwargs = FORMATS[fmt]
     out = io.BytesIO()
-    _clean_copy(img, fmt).save(out, fmt, **kwargs)
+    _clean_copy(img, fmt, max_dimension).save(out, fmt, **kwargs)
     return ContentFile(out.getvalue(), name=f'{uuid.uuid4().hex}.{ext}')
 
 

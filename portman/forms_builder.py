@@ -7,7 +7,7 @@ from . import validators as rules
 from .models import (
     Achievement, Certification, CustomLink, Education, Language, Profile, Project, Publication, Skill,
     ToolTechnology, WorkExperience)
-from .services.images import process_image
+from .services.images import PROFILE_DIMENSION, process_image
 
 FIELD_CLASS = ('w-full px-3 py-2 text-gray-300 bg-gray-700 rounded-lg focus:outline-none '
                'focus:ring-2 focus:ring-cyan-500 transition-colors duration-300')
@@ -200,5 +200,5 @@ class ProfileEditForm(OwnedForm):
     def clean_profile_picture(self):
         picture = self.cleaned_data.get('profile_picture')
         if isinstance(picture, UploadedFile):
-            return process_image(picture)
+            return process_image(picture, PROFILE_DIMENSION)
         return picture
