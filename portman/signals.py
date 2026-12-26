@@ -1,5 +1,6 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from django.core.signals import request_finished
 from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_delete
 from django.dispatch import receiver
@@ -66,3 +67,9 @@ def turn_off_emptied_links(sender, instance, **kwargs):
     ids = getattr(instance, '_tailored_link_ids', None)
     if ids:
         ShareLink.objects.filter(pk__in=ids, projects__isnull=True).update(active=False)
+
+
+@receiver(request_finished)
+def maintain_link_previews(sender, **kwargs):
+    """Hourly at most: refresh stale previews and purge unused ones, in the background pool."""
+    link_previews.maybe_maintain()

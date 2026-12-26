@@ -275,3 +275,6 @@ LINK_PREVIEW_BACKGROUND = config('LINK_PREVIEW_BACKGROUND', default=not TESTING,
 # ---------------------   GITHUB IMPORT  ----------------
 # Optional: raises GitHub's request limit for the import page. Needs no scopes.
 GITHUB_TOKEN = config('GITHUB_TOKEN', default='')
+
+# The hourly refresh-and-purge job the web process starts after a request (needs the setting above).
+LINK_PREVIEW_MAINTENANCE = config('LINK_PREVIEW_MAINTENANCE', default=not TESTING, cast=bool)

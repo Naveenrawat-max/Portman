@@ -100,3 +100,8 @@ class FullProfileLayout(TestCase):
         self.assertTrue(body)
         self.assertGreaterEqual(min(body), 8.0)    # body text is never under 8 pt, even if it needs two pages
         self.assertGreaterEqual(min(sizes), 7.5)   # the footer URL stays legible too
+
+    def test_classic_and_modern_body_text_is_readable(self):
+        for template in ('classic', 'modern'):
+            body = [size for _, size, text in text_runs(self.build(template)) if '/full-sample/' not in text]
+            self.assertGreaterEqual(min(body), 9.0, template)
