@@ -107,7 +107,7 @@ class SkillAdmin(admin.ModelAdmin):
 @admin.register(Education)
 class EducationAdmin(admin.ModelAdmin):
     list_display = ('school_name', 'degree', 'start_date', 'end_date', 'user_profile')
-    search_fields = ('school_name', 'degree', 'profile__user__username')
+    search_fields = ('school_name', 'degree', 'user_profile__user__username')
     list_filter = ('start_date', 'end_date')
 
 

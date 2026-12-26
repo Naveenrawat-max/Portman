@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
 from . import validators as rules
+from .services.profiles import get_user_profile
 from .forms_builder import ProfileEditForm
 from .models import Profile, Project, ProjectImage
 from .sections import BY_KEY, SECTIONS
@@ -16,7 +17,7 @@ from .services.images import process_image
 
 
 def _profile(request):
-    return request.user.profile
+    return get_user_profile(request.user)
 
 
 def _owned(section, profile, pk):

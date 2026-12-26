@@ -8,6 +8,7 @@ from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from .services.profiles import get_user_profile
 from .forms_share import ExpiryForm
 from .models import ShareLink
 from .services import sharing
@@ -38,7 +39,7 @@ def _expiry_or_message(request):
 @login_required
 @never_cache
 def share(request):
-    profile = request.user.profile
+    profile = get_user_profile(request.user)
     now = timezone.now()
     links = [{'obj': link, 'url': _link_url(request, profile, link.key), 'usable': link.is_usable(now),
               'expired': link.is_expired(now)}
@@ -52,7 +53,7 @@ def share(request):
 @login_required
 @require_POST
 def share_create(request):
-    profile = request.user.profile
+    profile = get_user_profile(request.user)
     if profile.locked_by_admin:
         messages.error(request, 'This profile was hidden after a review, so links cannot be created.')
         return redirect('share')
@@ -67,7 +68,7 @@ def share_create(request):
 
 
 def _own_link(request, pk):
-    return get_object_or_404(ShareLink, pk=pk, profile=request.user.profile, active=True)
+    return get_object_or_404(ShareLink, pk=pk, profile=get_user_profile(request.user), active=True)
 
 
 @login_required

@@ -104,34 +104,6 @@ class DeleteAccountForm(forms.Form):
         return password
 
 
-# ---Contact Info---
-class ContactInfoForm(forms.ModelForm):
-    email = forms.EmailField(required=True)  # Add this for email support
-
-    class Meta:
-        model = Profile
-        fields = ['phone_number', 'location']
-
-    def save(self, commit=True):
-        profile = super().save(commit=False)
-        profile.user.email = self.cleaned_data['email']  # Update email
-        if commit:
-            profile.user.save()
-            profile.save()
-        return profile
-
-
-# ---Password Storing---
-class PasswordForm(forms.ModelForm):
-    class Meta:
-        model = User
-        fields = ['password']
-        widgets = {
-            'password': forms.PasswordInput(attrs={'class': 'form-input'}),
-        }
-    pass
-
-
 class ReportForm(forms.Form):
     reason = forms.ChoiceField(choices=Report.REASON_CHOICES)
     details = forms.CharField(max_length=Report.DETAILS_MAX, required=False, strip=True)

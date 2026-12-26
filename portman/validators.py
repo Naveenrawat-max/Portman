@@ -11,7 +11,7 @@ RESERVED_USERNAMES = frozenset({
     'admin', 'login', 'logout', 'register', 'api', 'settings', 'dashboard',
     'static', 'media', 'user', 'users', 'about', 'privacy', 'terms', 'help',
     'support', 'portman', 'www', 'report', 'verify', 'password', 'robots',
-    'sitemap', 'favicon',
+    'sitemap', 'favicon', 'reset', 'password-reset',
 })
 
 

@@ -12,6 +12,7 @@ from django.shortcuts import redirect, render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
+from .services.profiles import get_user_profile
 from .forms import AccountPasswordForm, EmailChangeForm, UsernameChangeForm
 from .services import email_change, ratelimit, username_change
 from .services import export_data as export_service
@@ -22,7 +23,7 @@ logger = logging.getLogger(__name__)
 
 
 def _render(request, forms, status=200):
-    context = {'profile': request.user.profile, 'password_form': forms['password'],
+    context = {'profile': get_user_profile(request.user), 'password_form': forms['password'],
                'email_form': forms['email'], 'username_form': forms['username']}
     return render(request, 'dashboard/account.html', context, status=status)
 
@@ -122,6 +123,6 @@ def export_data(request):
         return too_many_requests(request)
     payload = json.dumps(export_service.build(request.user), cls=DjangoJSONEncoder, indent=2)
     response = HttpResponse(payload, content_type='application/json')
-    response['Content-Disposition'] = f'attachment; filename="{request.user.profile.username}-portman-data.json"'
+    response['Content-Disposition'] = f'attachment; filename="{get_user_profile(request.user).username}-portman-data.json"'
     response['Cache-Control'] = 'private, no-store'
     return response

@@ -5,6 +5,7 @@ from django.shortcuts import render
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_http_methods
 
+from .services.profiles import get_user_profile
 from .forms_export import SIZE_CHOICES, TEMPLATE_CHOICES, ExportForm
 from .sections import SECTIONS
 from .services import pdf, ratelimit
@@ -24,7 +25,7 @@ def _page(request, profile, status=200, error=''):
 @never_cache
 @require_http_methods(['GET', 'POST'])
 def export_pdf(request):
-    profile = request.user.profile
+    profile = get_user_profile(request.user)
     if request.method == 'GET':
         return _page(request, profile)
     form = ExportForm(request.POST)

@@ -22,13 +22,6 @@ class PublicPrivacyTests(TestCase):
 
 
 
-    def test_contact_info_cannot_change_email(self):
-        self.client.force_login(self.user)
-        self.client.post(reverse('edit_contact_info'), {'email': 'evil@example.com', 'phone_number': '123'})
-        self.user.refresh_from_db()
-        self.assertEqual(self.user.email, 'secret-mail@example.com')
-        self.assertEqual(self.user.profile.phone_number, '123')
-
     def test_dashboard_requires_login(self):
         resp = self.client.get(reverse('dashboard'))
         self.assertEqual(resp.status_code, 302)

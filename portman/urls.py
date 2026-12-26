@@ -1,5 +1,4 @@
 from django.urls import path, re_path
-from . import views
 from django.contrib.auth import views as auth_views
 from django.views.generic import TemplateView
 from . import views_accounts as accounts
@@ -46,7 +45,6 @@ urlpatterns = [
     *section_urls(),
     path('dashboard/export-pdf/', export.export_pdf, name='export_pdf'),
 
-    path('dashboard/edit-contact-info/', views.edit_contact_info, name='edit_contact_info'),
     path('dashboard/account/', settings_views.account, name='account'),
     path('dashboard/account/password/', settings_views.change_password, name='account_password'),
     path('dashboard/account/email/', settings_views.change_email, name='account_email'),
