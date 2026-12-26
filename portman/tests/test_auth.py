@@ -57,6 +57,22 @@ class SignupTests(AuthTestCase):
         self.assertEqual(mail.outbox[0].to, ['jane@example.com'])
         self.assertIn('/verify/', mail.outbox[0].body)
 
+    def test_email_send_failure_does_not_500(self):
+        with mock.patch('portman.views_accounts.verification.send_verification_email',
+                        side_effect=OSError('smtp down')):
+            resp = self.client.post(reverse('register'), signup_data(), follow=True)
+        self.assertEqual(resp.status_code, 200)
+        self.assertTrue(User.objects.filter(username='jane-doe').exists())
+        self.assertContains(resp, 'send the verification email')
+
+    def test_integrity_race_shows_form_error(self):
+        from django.db import IntegrityError
+        with mock.patch('portman.views_accounts.accounts.create_inactive_account',
+                        side_effect=IntegrityError):
+            resp = self.client.post(reverse('register'), signup_data())
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'already')
+
     def test_username_is_lowercased(self):
         self.client.post(reverse('register'), signup_data(username='Jane-Doe'))
         self.assertTrue(Profile.objects.filter(username='jane-doe').exists())
@@ -159,6 +175,21 @@ class VerifyTests(AuthTestCase):
             self.assertEqual(resp.status_code, 200)
         self.assertEqual(len(mail.outbox), 0)
 
+    def test_resend_unknown_address_sends_no_mail(self):
+        resp = self.client.post(reverse('verify_resend'), {'email': 'ghost@example.com'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(mail.outbox, [])
+
+    def test_token_valid_at_23h(self):
+        user = self.make_user(active=False, verified=False)
+        token = make_token(user)
+        later = timezone.now() + timedelta(hours=23)
+        with mock.patch('time.time', return_value=later.timestamp()):
+            resp = self.client.get(reverse('verify_email', args=[token]))
+        self.assertRedirects(resp, reverse('login'))
+        user.refresh_from_db()
+        self.assertTrue(user.is_active)
+
     def test_resend_rate_limited(self):
         for _ in range(5):
             self.client.post(reverse('verify_resend'), {'email': 'a@example.com'})
@@ -212,6 +243,23 @@ class LoginTests(AuthTestCase):
         resp = self.client.post(reverse('login'), {'username': 'jane-doe', 'password': PASSWORD})
         self.assertEqual(resp.status_code, 429)
         self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_external_next_not_followed(self):
+        self.make_user()
+        for target in ['https://evil.example/', '//evil.example/']:
+            resp = self.client.post(reverse('login') + '?next=' + target,
+                                    {'username': 'jane-doe', 'password': PASSWORD})
+            self.assertEqual(resp.status_code, 302)
+            self.assertNotIn('evil.example', resp.url)
+            self.client.logout()
+            cache.clear()
+
+    def test_email_login_prefers_verified_active_among_duplicates(self):
+        self.make_user('old-dupe', 'dup@example.com', active=False, verified=False)
+        good = self.make_user('good', 'dup@example.com')
+        resp = self.client.post(reverse('login'), {'username': 'dup@example.com', 'password': PASSWORD})
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(int(self.client.session['_auth_user_id']), good.pk)
 
     def test_logout_requires_post(self):
         user = self.make_user()
@@ -292,7 +340,8 @@ class DeleteAccountTests(AuthTestCase):
         Skill.objects.create(profile=profile, name='Py', level='Expert')
         Project.objects.create(profile=profile, title='P', description='d', tools_used='x', start_date='2024-01-01')
         self.client.force_login(user)
-        resp = self.client.post(reverse('delete_account'), {'password': PASSWORD})
+        with self.captureOnCommitCallbacks(execute=True):
+            resp = self.client.post(reverse('delete_account'), {'password': PASSWORD})
         self.assertRedirects(resp, reverse('home'), fetch_redirect_response=False)
         self.assertFalse(User.objects.filter(pk=user.pk).exists())
         self.assertFalse(Profile.objects.exists())
@@ -300,6 +349,26 @@ class DeleteAccountTests(AuthTestCase):
         self.assertFalse(Project.objects.exists())
         self.assertFalse(os.path.exists(path))
         self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_delete_attempts_rate_limited(self):
+        self.client.force_login(self.make_user())
+        for _ in range(5):
+            self.client.post(reverse('delete_account'), {'password': 'wrong'})
+        resp = self.client.post(reverse('delete_account'), {'password': PASSWORD})
+        self.assertEqual(resp.status_code, 429)
+        self.assertTrue(User.objects.filter(username='jane-doe').exists())
+
+    def test_files_survive_until_commit(self):
+        user = self.make_user()
+        user.profile.profile_picture.save('me.png', SimpleUploadedFile('me.png', b'img'), save=True)
+        path = user.profile.profile_picture.path
+        from portman.services.accounts import delete_account
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            delete_account(user)
+        self.assertTrue(os.path.exists(path))
+        for cb in callbacks:
+            cb()
+        self.assertFalse(os.path.exists(path))
 
     def test_cannot_delete_another_user(self):
         victim = self.make_user('victim', 'v@example.com')

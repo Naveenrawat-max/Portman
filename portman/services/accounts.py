@@ -12,9 +12,14 @@ def find_user(identifier):
     identifier = (identifier or '').strip()
     if not identifier:
         return None
+    by_name = User.objects.filter(username__iexact=identifier).first()
+    if by_name:
+        return by_name
+    # Legacy data may hold duplicate emails: prefer an active, verified account.
     return (
-        User.objects.filter(username__iexact=identifier).first()
-        or User.objects.filter(email__iexact=identifier).first()
+        User.objects.filter(email__iexact=identifier)
+        .order_by('-is_active', '-profile__email_verified', 'pk')
+        .first()
     )
 
 
@@ -59,5 +64,8 @@ def delete_account(user):
     profile = Profile.objects.filter(user=user).first()
     files = _files(profile) if profile else []
     user.delete()
-    for storage, name in files:
-        storage.delete(name)
+    # Only touch storage once the DB delete has really committed.
+    def remove_files():
+        for storage, name in files:
+            storage.delete(name)
+    transaction.on_commit(remove_files)

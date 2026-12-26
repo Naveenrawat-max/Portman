@@ -1,9 +1,12 @@
 """Sign-up, email verification, login, password reset and account deletion."""
+import logging
+
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import User
+from django.db import IntegrityError
 from django.http import HttpResponse
 from django.shortcuts import redirect, render
 from django.template.loader import render_to_string
@@ -13,6 +16,9 @@ from django.views.generic import FormView, TemplateView
 
 from .forms import DeleteAccountForm, LoginForm, ResendVerificationForm, SignUpForm
 from .services import accounts, ratelimit, verification
+
+
+logger = logging.getLogger(__name__)
 
 
 class RateLimitedMixin:
@@ -45,9 +51,21 @@ class RegisterView(RateLimitedMixin, FormView):
 
     def form_valid(self, form):
         data = form.cleaned_data
-        user = accounts.create_inactive_account(
-            data['name'], data['username'], data['email'], data['password1'])
-        verification.send_verification_email(user)
+        try:
+            user = accounts.create_inactive_account(
+                data['name'], data['username'], data['email'], data['password1'])
+        except IntegrityError:
+            # Someone registered the same username or email a moment ago.
+            form.add_error(None, 'That username or email is already registered.')
+            return self.form_invalid(form)
+        try:
+            verification.send_verification_email(user)
+        except Exception:
+            logger.exception('Could not send verification email to user %s', user.pk)
+            messages.warning(
+                self.request,
+                "Your account was created but we couldn't send the verification email. "
+                'Use "Send it again" below to retry.')
         return super().form_valid(form)
 
 
@@ -96,6 +114,8 @@ class PasswordResetView(RateLimitedMixin, auth_views.PasswordResetView):
 @login_required
 @require_http_methods(['GET', 'POST'])
 def delete_account(request):
+    if request.method == 'POST' and not ratelimit.hit(request, 'delete'):
+        return too_many_requests(request)
     form = DeleteAccountForm(request.user, request.POST or None)
     if request.method == 'POST' and form.is_valid():
         user = request.user

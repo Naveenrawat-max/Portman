@@ -22,21 +22,30 @@ def client_ip(request):
     return request.META.get('REMOTE_ADDR', '')
 
 
+UNKNOWN_IP = 'unknown'
+UNKNOWN_LIMIT = 20  # shared bucket, so allow more than a single client gets
+
+
 def hit(request, key_prefix, limit=DEFAULT_LIMIT, window=DEFAULT_WINDOW):
     """Record an attempt. Returns True while the caller is within the limit."""
     ip = client_ip(request)
     try:
         ip_address(ip)
     except ValueError:
-        logger.warning('Invalid IP address: %s', ip)
-        return False
+        logger.info('Unusable client IP %r; using the shared bucket', ip)
+        ip = UNKNOWN_IP
+        limit = max(limit, UNKNOWN_LIMIT)
     cache_key = f'rl_{key_prefix}_{ip}'
-    attempts = cache.get(cache_key, 0)
-    if attempts >= limit:
+    # add() is atomic: it only sets the key if absent. incr() can still lose a
+    # race with expiry, in which case we start a fresh window.
+    if cache.add(cache_key, 1, window):
+        return True
+    try:
+        attempts = cache.incr(cache_key)
+    except ValueError:
+        cache.add(cache_key, 1, window)
+        return True
+    if attempts > limit:
         logger.warning('Rate limit exceeded for %s on %s', ip, key_prefix)
         return False
-    if attempts == 0:
-        cache.set(cache_key, 1, window)
-    else:
-        cache.incr(cache_key)
     return True

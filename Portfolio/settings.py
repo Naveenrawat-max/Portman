@@ -187,7 +187,8 @@ _SECURE = not (DEBUG or TESTING)
 CSRF_COOKIE_SECURE = _SECURE
 CSRF_COOKIE_HTTPONLY = True
 SECURE_SSL_REDIRECT = _SECURE
-if _SECURE and config('BEHIND_PROXY', default=True, cast=bool):
+BEHIND_PROXY = config('BEHIND_PROXY', default=True, cast=bool)
+if _SECURE and BEHIND_PROXY:
     # Render and similar hosts terminate TLS and set X-Forwarded-Proto.
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
 SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600 if _SECURE else 0, cast=int)
@@ -196,8 +197,21 @@ CSRF_TRUSTED_ORIGINS = [
 ]
 
 # Number of trusted reverse proxies in front of the app (0 = use REMOTE_ADDR).
-# Used for per-IP rate limiting.
-TRUSTED_PROXY_COUNT = config('TRUSTED_PROXY_COUNT', default=0, cast=int)
+# Used for per-IP rate limiting. Behind a proxy REMOTE_ADDR is the proxy itself,
+# so every visitor would share one rate-limit bucket; default to 1 hop when
+# BEHIND_PROXY is true. Override with the TRUSTED_PROXY_COUNT env var
+# (set 0 if the proxy does not add X-Forwarded-For).
+TRUSTED_PROXY_COUNT = config('TRUSTED_PROXY_COUNT', default=1 if BEHIND_PROXY else 0, cast=int)
+
+# Rate-limit counters must be shared between workers, so non-test runs use a
+# database cache. Create its table once with: python manage.py createcachetable
+if TESTING:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+else:
+    CACHES = {'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'portman_cache_table',
+    }}
 
 # ---------------------   EMAIL  ----------------
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Portman <no-reply@portman.local>')
