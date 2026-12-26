@@ -133,6 +133,11 @@ DATABASES = {
 }
 
 
+if DATABASES['default']['ENGINE'].endswith('sqlite3'):
+    # Local use: background preview jobs write too. Wait for the lock, and take the write lock at
+    # the start of a transaction so SQLite never fails an upgrade with "database is locked".
+    DATABASES['default'].setdefault('OPTIONS', {}).update(timeout=20, transaction_mode='IMMEDIATE')
+
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
 

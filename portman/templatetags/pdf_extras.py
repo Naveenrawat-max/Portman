@@ -1,8 +1,28 @@
+import re
+
 from django import template
 from django.utils.html import conditional_escape
 from django.utils.safestring import mark_safe
 
 register = template.Library()
+SEPARATORS = ('/', '-', '@', '.', '_', '?', '&', '=', ' ')
+
+
+@register.filter
+def shorturl(value):
+    """A link as people read it: no scheme, no "www.", no trailing slash."""
+    return re.sub(r'^https?://(www\.)?', '', str(value), flags=re.I).rstrip('/')
+
+
+def _lines(text, width):
+    """Cut after the last separator that fits, so words and names stay whole where they can."""
+    while len(text) > width:
+        cut = max(text.rfind(mark, 0, width) for mark in SEPARATORS) + 1
+        if cut < width // 3:   # no useful break point: cut mid-word
+            cut = width
+        yield text[:cut]
+        text = text[cut:]
+    yield text
 
 
 @register.filter
@@ -20,5 +40,4 @@ def softwrap(value, width):
     text = str(value)
     if width < 4 or len(text) <= width:
         return value
-    chunks = [text[i:i + width] for i in range(0, len(text), width)]
-    return mark_safe('<br/>'.join(conditional_escape(c) for c in chunks))
+    return mark_safe('<br/>'.join(conditional_escape(c) for c in _lines(text, width)))

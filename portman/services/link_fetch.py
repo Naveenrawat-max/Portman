@@ -17,6 +17,7 @@ proxy for the server's own network:
 `fetch_preview()` never raises: problems come back as `status` 'failed' or 'blocked'.
 """
 import codecs
+import json
 import ipaddress
 import logging
 import re
@@ -26,13 +27,15 @@ import time
 import unicodedata
 from dataclasses import dataclass
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlsplit
+from urllib.parse import quote, urljoin, urlsplit
 
 import requests
 from django.conf import settings
 from requests.adapters import HTTPAdapter
 from urllib3.connection import HTTPConnection, HTTPSConnection
 from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
+
+from . import video
 
 logger = logging.getLogger(__name__)
 
@@ -42,6 +45,11 @@ TOTAL_DEADLINE = 6.0      # seconds for the page and its image together
 CONNECT_TIMEOUT = 3.0
 READ_TIMEOUT = 3.0
 MAX_HTML = 512 * 1024
+MAX_OEMBED = 64 * 1024
+OEMBED = (   # player URL prefix (from services/video.py) -> oEmbed endpoint
+    ('https://www.youtube-nocookie.com/', 'https://www.youtube.com/oembed?format=json&url='),
+    ('https://player.vimeo.com/', 'https://vimeo.com/api/oembed.json?url='),
+)
 MAX_IMAGE = 2 * 1024 * 1024
 CHUNK = 8192
 ALLOWED_PORTS = (80, 443)
@@ -475,6 +483,9 @@ def parse_metadata(body):
 def fetch_preview(url):
     """Fetch public metadata (and the image bytes) for `url`. Never raises."""
     deadline = time.monotonic() + TOTAL_DEADLINE
+    result = _video_preview(url, deadline)
+    if result is not None:
+        return result
     try:
         final_url, body = _get(url, PAGE_TYPES, MAX_HTML, deadline, stop_at_head=True, truncate=True)
         title, description, site_name, image_ref = parse_metadata(body)
@@ -485,11 +496,39 @@ def fetch_preview(url):
         logger.exception('Unexpected link-preview failure')
         return PreviewResult('failed', error='unexpected error')
     if image_ref:
-        try:
-            image_url = urljoin(final_url, image_ref)
-            _, result.image_data = _get(image_url, IMAGE_TYPES, MAX_IMAGE, deadline)
-        except FetchError as exc:
-            logger.debug('link-preview image skipped: %s', exc)
-        except Exception:
-            logger.debug('link-preview image failed', exc_info=True)
+        _attach_image(result, urljoin(final_url, image_ref), deadline)
+    return result
+
+
+def _attach_image(result, image_url, deadline):
+    try:
+        _, result.image_data = _get(image_url, IMAGE_TYPES, MAX_IMAGE, deadline)
+    except FetchError as exc:
+        logger.debug('link-preview image skipped: %s', exc)
+    except Exception:
+        logger.debug('link-preview image failed', exc_info=True)
+
+
+def _video_preview(url, deadline):
+    """Preview of a YouTube or Vimeo link from the service's oEmbed endpoint, or None.
+
+    Their pages put the metadata beyond the size cap (or behind a consent page).
+    """
+    player = video.embed_url(url) or ''
+    endpoint = next((e for prefix, e in OEMBED if player.startswith(prefix)), None)
+    if endpoint is None:
+        return None
+    try:
+        _, body = _get(endpoint + quote(url, safe=''), {'application/json'}, MAX_OEMBED, deadline)
+        data = json.loads(body)
+        title = clean_text(data['title'], MAX_TITLE)
+        author = clean_text(data.get('author_name'), MAX_SITE_NAME)
+        result = PreviewResult('ok', url[:MAX_URL], title, f'By {author}' if author else '',
+                               clean_text(data.get('provider_name'), MAX_SITE_NAME))
+        thumbnail = data.get('thumbnail_url')
+    except Exception:
+        logger.debug('link-preview oEmbed failed', exc_info=True)
+        return None
+    if isinstance(thumbnail, str) and thumbnail:
+        _attach_image(result, thumbnail, deadline)
     return result

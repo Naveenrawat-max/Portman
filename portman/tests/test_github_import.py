@@ -98,7 +98,7 @@ class Fetch(SimpleTestCase):
         self.assertEqual(first.homepage, 'https://demo.example/x')
         self.assertEqual(first.created, datetime.date(2023, 4, 5))
         self.assertEqual(bare.homepage, '')
-        self.assertTrue(bare.description)
+        self.assertEqual(bare.description, '')   # the placeholder is added on import, not in the list
         self.assertTrue(bare.tools)
         self.assertEqual(odd.homepage, 'https://demo.example')
         self.assertEqual(odd.url, 'https://github.com/octo/repo5')

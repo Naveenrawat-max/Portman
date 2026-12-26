@@ -156,7 +156,7 @@ def _parse(item, username):
         created = timezone.now().date()
     return Repo(
         id=repo_id, name=name,
-        description=_text(item.get('description'), rules.TEXT_MAX) or f'{name} (imported from GitHub)'[:rules.TEXT_MAX],
+        description=_text(item.get('description'), rules.TEXT_MAX),
         tools=', '.join(tools)[:rules.TEXT_MAX] or 'Git',
         url=url, homepage=_http_url(item.get('homepage')), created=created)
 
@@ -189,7 +189,7 @@ def import_repos(profile, repos):
             result.over_cap += 1
         else:
             Project.objects.create(
-                profile=profile, github_repo_id=repo.id, title=repo.name, description=repo.description,
+                profile=profile, github_repo_id=repo.id, title=repo.name, description=repo.description or f'{repo.name} (imported from GitHub)'[:rules.TEXT_MAX],
                 tools_used=repo.tools, repository_url=repo.url or None, live_url=repo.homepage or None,
                 start_date=repo.created, position=position)
             existing.add(repo.id)

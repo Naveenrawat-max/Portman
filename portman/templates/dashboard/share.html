@@ -36,11 +36,11 @@
             {% if l.obj.label %}<p class="text-white font-semibold break-words">{{ l.obj.label }}</p>{% endif %}
             <p class="text-cyan-300 text-sm break-all">{{ l.url }}</p>
             <p class="text-gray-400 text-xs mt-1">
-                {% if l.obj.open_count %}Opens: {{ l.obj.open_count }} · first {{ l.obj.first_opened_at|date:"j M Y, H:i" }} · last {{ l.obj.last_opened_at|date:"j M Y, H:i" }}{% else %}Not opened yet{% endif %}</p>
+                {% if l.obj.open_count %}Opens: {{ l.obj.open_count }} · first <time datetime="{{ l.obj.first_opened_at|date:'c' }}" data-localtime>{{ l.obj.first_opened_at|date:"j M Y, H:i" }} UTC</time> · last <time datetime="{{ l.obj.last_opened_at|date:'c' }}" data-localtime>{{ l.obj.last_opened_at|date:"j M Y, H:i" }} UTC</time>{% else %}Not opened yet{% endif %}</p>
             <p class="text-gray-400 text-xs mt-1">Shows: {% for project in l.projects %}{{ project.title }}{% if not forloop.last %}, {% endif %}{% empty %}all projects{% endfor %}
                 · <a href="{{ l.preview_url }}" class="text-cyan-400 hover:text-cyan-300">Preview</a></p>
             <p class="text-xs mt-1 {% if l.expired %}text-red-400{% else %}text-gray-400{% endif %}">
-                {% if l.obj.expires_at %}{% if l.expired %}Expired{% else %}Expires{% endif %} {{ l.obj.expires_at|date:"j M Y, H:i" }}{% else %}Never expires{% endif %}</p>
+                {% if l.obj.expires_at %}{% if l.expired %}Expired{% else %}Expires{% endif %} <time datetime="{{ l.obj.expires_at|date:'c' }}" data-localtime>{{ l.obj.expires_at|date:"j M Y, H:i" }} UTC</time>{% else %}Never expires{% endif %}</p>
             <div class="flex flex-wrap gap-3 items-end mt-3">
                 <button type="button" class="btn-secondary px-3 py-1 rounded text-sm" data-copy="{{ l.url }}">
                     <i class="fas fa-copy mr-1"></i><span>Copy link</span></button>
@@ -76,6 +76,10 @@
     </section>
 </div>
 <script>
+document.querySelectorAll('time[data-localtime]').forEach(function (el) {
+    var when = new Date(el.getAttribute('datetime'));
+    if (!isNaN(when)) { el.textContent = when.toLocaleString(undefined, {dateStyle: 'medium', timeStyle: 'short'}); }
+});
 document.addEventListener('click', function (event) {
     var button = event.target.closest('[data-copy]');
     if (!button) { return; }
