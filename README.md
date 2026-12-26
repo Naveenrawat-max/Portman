@@ -112,8 +112,23 @@ value degrades to coarse limits rather than an error.
 |---|---|
 | `python manage.py purge_view_hashes` | Deletes visitor hashes older than 24 hours. Daily totals are kept. Without it the table only grows (counts stay correct). |
 | `python manage.py clearsessions` | Removes expired database sessions. |
+| `python manage.py purge_cache` | Deletes expired rows from `portman_cache_table`. The database cache only drops a row when its exact key is read again, so rate-limit entries would otherwise stay long after they expire. |
 
-On Render add two cron jobs with the same build and env as the web service.
+On Render add three cron jobs with the same build and env as the web service, for example
+`0 3 * * * python manage.py purge_cache` (and likewise for the other two).
+
+Rate-limit counters hold only a keyed hash of the client address (IPv6 clients are counted
+per /64) and are updated under a row lock, so several gunicorn workers share exact counts.
+
+### First deploy of this version: back up first
+
+Migrations 0018 to 0028 drop the old `appwrite_user_id` column and the Endorsement table,
+make usernames required and add a unique index on `UPPER(email)`. Take a `pg_dump` before
+deploying and expect a short maintenance window: the previous release still selects the
+dropped column until the new one is live, so its profile pages fail in between. If two
+accounts share an email address (ignoring case), migration 0028 stops with the number of
+affected addresses (never the addresses themselves); merge or delete the duplicates in the
+admin and run `migrate` again.
 
 ### Security notes
 

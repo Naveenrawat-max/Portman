@@ -1,7 +1,10 @@
+import datetime
+import unittest
 from unittest import mock
 
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
+from django.utils import timezone
 
 from portman.services.ratelimit import client_ip, hit
 
@@ -40,11 +43,47 @@ class RateLimitTests(TestCase):
     def test_invalid_ip_not_blocked_outright(self):
         self.assertTrue(hit(self.rf.post('/', REMOTE_ADDR='garbage'), 'k'))
 
-    def test_incr_race_does_not_crash(self):
+    def test_concurrent_hits_are_counted_exactly(self):
+        """Many threads, one counter: exactly `limit` get through (in-process cache)."""
+        import threading
         req = self.rf.post('/', REMOTE_ADDR='1.2.3.4')
-        hit(req, 'k')
-        with mock.patch.object(cache, 'incr', side_effect=ValueError):
-            self.assertTrue(hit(req, 'k'))
+        results, barrier = [], threading.Barrier(8)
+
+        def worker():
+            barrier.wait()
+            for _ in range(10):
+                results.append(hit(req, 'race'))
+        threads = [threading.Thread(target=worker) for _ in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual(len(results), 80)
+        self.assertEqual(results.count(True), 5)
+
+    def test_cache_keys_hold_no_raw_ip(self):
+        from django.core.cache import caches
+        hit(self.rf.post('/', REMOTE_ADDR='203.0.113.77'), 'k')
+        hit(self.rf.post('/', REMOTE_ADDR='2001:db8:1:2::9'), 'k')
+        keys = ' '.join(caches['default']._cache.keys())
+        self.assertNotIn('203.0.113.77', keys)
+        self.assertNotIn('2001', keys)
+        self.assertNotIn('203', keys.replace('rl_k_', ''))
+
+    def test_ipv6_addresses_in_one_64_share_a_counter(self):
+        base = '2001:db8:aaaa:bbbb:'
+        results = [hit(self.rf.post('/', REMOTE_ADDR=f'{base}{i:x}::1'), 'k') for i in range(1, 8)]
+        self.assertEqual(results, [True] * 5 + [False] * 2)
+
+    def test_different_64s_are_separate(self):
+        for i in range(5):
+            hit(self.rf.post('/', REMOTE_ADDR='2001:db8:aaaa:bbbb::1'), 'k')
+        self.assertTrue(hit(self.rf.post('/', REMOTE_ADDR='2001:db8:aaaa:cccc::1'), 'k'))
+
+    def test_ipv4_mapped_ipv6_matches_ipv4(self):
+        for i in range(5):
+            hit(self.rf.post('/', REMOTE_ADDR='9.8.7.6'), 'k')
+        self.assertFalse(hit(self.rf.post('/', REMOTE_ADDR='::ffff:9.8.7.6'), 'k'))
 
     def test_trusted_proxy_count_defaults_to_one_behind_proxy(self):
         import subprocess, sys, os
@@ -172,3 +211,66 @@ class LoginPerNameLimitTests(TestCase):
         resp = self.client.post('/login/', {'username': 'someone-else', 'password': 'x'},
                                 REMOTE_ADDR='10.3.1.1')
         self.assertEqual(resp.status_code, 200)
+
+
+from django.db import connection  # noqa: E402
+from django.test import TransactionTestCase  # noqa: E402
+
+
+@unittest.skipUnless(connection.vendor == 'postgresql',
+                     'row locks are only real on PostgreSQL (SQLite allows one writer anyway)')
+class DatabaseCacheConcurrencyTests(TransactionTestCase):
+    """Run with POSTGRES_URL pointing at PostgreSQL: threads on separate connections."""
+
+    def test_threads_never_exceed_the_limit(self):
+        import threading
+        from django.core.management import call_command
+        from django.db import connections
+        caches = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+                              'LOCATION': 'rl_race_cache'}}
+        rf = RequestFactory()
+        with override_settings(CACHES=caches):
+            call_command('createcachetable', verbosity=0)
+            for _ in range(5):   # the creation race only shows up some of the time
+                cache.clear()
+                results, barrier = [], threading.Barrier(8)
+
+                def worker():
+                    barrier.wait()
+                    req = rf.post('/', REMOTE_ADDR='1.2.3.4')
+                    for _ in range(10):
+                        results.append(hit(req, 'race'))
+                    connections.close_all()
+                threads = [threading.Thread(target=worker) for _ in range(8)]
+                for t in threads:
+                    t.start()
+                for t in threads:
+                    t.join()
+                self.assertEqual(results.count(True), 5)
+
+
+class PurgeCacheCommandTests(TransactionTestCase):
+    def test_removes_only_expired_rows(self):
+        from io import StringIO
+        from django.core.management import call_command
+        caches = {'default': {'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+                              'LOCATION': 'purge_test_cache'}}
+        with override_settings(CACHES=caches):
+            call_command('createcachetable', verbosity=0)
+            cache.set('fresh', 1, 3600)
+            cache.set('stale', 1, 1)
+            later = timezone.now() + datetime.timedelta(minutes=5)
+            with mock.patch('django.utils.timezone.now', return_value=later):
+                out = StringIO()
+                call_command('purge_cache', stdout=out)
+            self.assertIn('Purged 1 ', out.getvalue())
+            with connection.cursor() as c:
+                c.execute('SELECT COUNT(*) FROM purge_test_cache')
+                self.assertEqual(c.fetchone()[0], 1)
+
+    def test_locmem_is_a_noop(self):
+        from io import StringIO
+        from django.core.management import call_command
+        out = StringIO()
+        call_command('purge_cache', stdout=out)
+        self.assertIn('nothing to purge', out.getvalue())
