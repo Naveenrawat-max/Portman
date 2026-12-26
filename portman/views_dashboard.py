@@ -37,8 +37,10 @@ def _items(section, profile):
 @login_required
 def dashboard(request):
     profile = _profile(request)
+    now = timezone.now()
     return render(request, 'dashboard/index.html', {
         'profile': profile,
+        'active_share_links': sum(1 for link in profile.share_links.all() if link.is_usable(now)),
         'completeness': completeness.compute(profile),
         'sections': [(s, _items(s, profile)) for s in SECTIONS],
         'max_images': rules.MAX_PROJECT_IMAGES,

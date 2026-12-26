@@ -93,7 +93,11 @@ class ResendVerificationView(RateLimitedMixin, FormView):
         # Same answer whether or not the address exists, so it cannot be probed.
         user = User.objects.filter(email__iexact=form.cleaned_data['email']).first()
         if user and accounts.is_unverified(user):
-            verification.send_verification_email(user)
+            try:
+                verification.send_verification_email(user)
+            except Exception:
+                # Same answer either way so the failure does not reveal the address exists.
+                logger.exception('Could not resend verification email to user %s', user.pk)
         return render(self.request, 'registration/verify_resend.html', {'sent': True})
 
 

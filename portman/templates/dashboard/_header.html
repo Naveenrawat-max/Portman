@@ -29,7 +29,10 @@
                     class="px-4 py-2 text-sm {% if profile.visibility == 'hidden' %}bg-cyan-500 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">Hidden</button>
         </form>
         <p class="text-xs text-gray-400 mt-2 max-w-xs">
-            {% if profile.visibility == 'open' %}Your portfolio is visible to everyone.{% else %}Only you can see your portfolio. Switch to Open to publish it.{% endif %}
+            {% if profile.locked_by_admin %}This profile was hidden after a review and cannot be opened. Contact support to have it reviewed.
+            {% elif profile.visibility == 'open' %}Your portfolio is visible to everyone.
+            {% elif active_share_links %}Hidden. Only you and people with an active share link ({{ active_share_links }}) can see it. Switch to Open to publish it.
+            {% else %}Only you can see your portfolio. Switch to Open to publish it.{% endif %}
         </p>
     </div>
 </div>

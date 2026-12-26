@@ -49,3 +49,76 @@ class MissingProfileTests(TestCase):
         self.assertEqual(len(set(names)), 2)
         self.assertIn('legacy', names)
         self.assertIn('legacy-two-2', names)
+
+
+from datetime import timedelta
+from unittest import mock
+
+from django.core.cache import cache
+from django.test import Client, override_settings
+from django.utils import timezone
+
+from portman.models import ShareLink
+
+
+class ReportFromShareLinkTests(TestCase):
+    def test_reporter_sees_confirmation_on_hidden_card(self):
+        cache.clear()
+        owner = User.objects.create_user('owner1', 'o@example.com', 'pw-12345-xyz')
+        link = ShareLink.objects.create(profile=owner.profile)
+        c = Client()
+        resp = c.post(reverse('report_profile', args=[owner.profile.username]),
+                      {'reason': 'spam'}, follow=True)
+        self.assertContains(resp, 'Your report was sent')
+
+
+class ResendFailureTests(TestCase):
+    def test_mail_failure_is_not_a_500(self):
+        cache.clear()
+        u = User.objects.create_user('pend', 'pend@example.com', 'pw-12345-xyz', is_active=False)
+        with mock.patch('portman.services.verification.send_verification_email',
+                        side_effect=OSError('smtp down')):
+            resp = self.client.post(reverse('verify_resend'), {'email': 'pend@example.com'})
+        self.assertEqual(resp.status_code, 200)
+
+
+class DashboardHeaderTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user('hdr', 'h@example.com', 'pw-12345-xyz')
+        self.client.force_login(self.user)
+
+    def test_hidden_with_active_share_link(self):
+        ShareLink.objects.create(profile=self.user.profile)
+        resp = self.client.get(reverse('dashboard'))
+        self.assertContains(resp, 'share link')
+        self.assertNotContains(resp, 'Only you can see your portfolio')
+
+    def test_hidden_without_links(self):
+        resp = self.client.get(reverse('dashboard'))
+        self.assertContains(resp, 'Only you can see your portfolio')
+
+    def test_expired_link_does_not_count(self):
+        ShareLink.objects.create(profile=self.user.profile,
+                                 expires_at=timezone.now() - timedelta(days=1))
+        resp = self.client.get(reverse('dashboard'))
+        self.assertContains(resp, 'Only you can see your portfolio')
+
+    def test_admin_lock_notice(self):
+        Profile.objects.filter(pk=self.user.profile.pk).update(locked_by_admin=True)
+        resp = self.client.get(reverse('dashboard'))
+        self.assertContains(resp, 'hidden after a review')
+
+
+class ReservedAndCsrfTests(TestCase):
+    def test_reserved_usernames(self):
+        from django.core.exceptions import ValidationError
+        from portman.validators import validate_username
+        for name in ('reset', 'password-reset'):
+            with self.assertRaises(ValidationError):
+                validate_username(name)
+
+    def test_csrf_failure_page_is_styled(self):
+        c = Client(enforce_csrf_checks=True)
+        resp = c.post(reverse('login'), {'username': 'a', 'password': 'b'})
+        self.assertEqual(resp.status_code, 403)
+        self.assertContains(resp, 'Back to home', status_code=403)

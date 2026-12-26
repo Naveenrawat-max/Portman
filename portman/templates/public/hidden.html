@@ -5,6 +5,7 @@
 {% endblock %}
 {% block content %}
 <div class="max-w-md mx-auto px-4 pt-28 pb-12">
+    {% include '_messages.html' %}
     {% if access.preview %}{% include 'public/_preview_bar.html' %}{% endif %}
     <div class="glass p-8 text-center">
         <div class="relative w-32 h-32 mx-auto mb-6 rounded-full overflow-hidden border-4 border-cyan-400">
