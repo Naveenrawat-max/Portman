@@ -69,3 +69,16 @@ class DeployCheckTests(SimpleTestCase):
         reported = {tok.strip('()') for line in (out.stdout + out.stderr).splitlines()
                     for tok in line.split() if tok.startswith('(security.')}
         self.assertLessEqual(reported, allowed, out.stdout + out.stderr)
+
+
+class MediaServingTests(TestCase):
+    def test_uploaded_media_is_served_without_debug(self):
+        import tempfile
+        from django.test import override_settings
+        with tempfile.TemporaryDirectory() as tmp:
+            Path(tmp, 'profiles').mkdir()
+            Path(tmp, 'profiles', 'a.txt').write_text('hello')
+            with override_settings(MEDIA_ROOT=tmp, DEBUG=False):
+                r = self.client.get('/media/profiles/a.txt')
+                self.assertEqual(r.status_code, 200)
+                self.assertIn(self.client.get('/media/..%2f..%2fmanage.py').status_code, (400, 404))

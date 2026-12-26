@@ -15,16 +15,16 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
-from django.urls import path,include
+from django.urls import path, include, re_path
 from django.conf import settings
-from django.conf.urls.static import static
 from portman.views_admin import stats_view
+from portman.views_media import media
 
 
 urlpatterns = [
 
     path('admin/portman-stats/', admin.site.admin_view(stats_view), name='portman_stats'),
     path('admin/', admin.site.urls),
-    path('',include('portman.urls')),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)\
-+ static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+    re_path(r'^%s(?P<path>.*)$' % settings.MEDIA_URL.lstrip('/'), media, name='media'),
+    path('', include('portman.urls')),
+]
