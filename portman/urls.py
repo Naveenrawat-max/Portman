@@ -8,6 +8,7 @@ from . import views_github as github
 from . import views_share as share
 from . import views_reports as reports
 from . import views_settings as settings_views
+from . import views_keepalive as keepalive
 from .sections import SECTIONS
 
 
@@ -30,6 +31,7 @@ urlpatterns = [
     
     path('', public.home, name='home'),
     path('robots.txt', public.robots_txt, name='robots_txt'),
+    path('tasks/keepalive', keepalive.keepalive, name='keepalive'),   # /healthz is middleware
     
     # Profile builder (views_dashboard)
     path('dashboard/', dashboard.dashboard, name='dashboard'),

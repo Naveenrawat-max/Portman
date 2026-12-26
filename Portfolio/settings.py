@@ -33,6 +33,9 @@ TESTING = 'test' in sys.argv
 # Shown on the privacy and terms pages as the place to send data requests.
 CONTACT_EMAIL = config('CONTACT_EMAIL', default='')
 
+# Secret for /tasks/keepalive (the outside scheduler). Unset or under 20 characters = turned off.
+CRON_TOKEN = config('CRON_TOKEN', default='').strip()
+
 # Public base URL used in emails (verification links etc.)
 SITE_URL = config('SITE_URL', default='http://localhost:8000').rstrip('/')
 
@@ -65,6 +68,7 @@ INTERNAL_IPS = [
 ]
 
 MIDDLEWARE = [
+    'portman.health.HealthCheckMiddleware',   # first: /healthz touches nothing else
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
