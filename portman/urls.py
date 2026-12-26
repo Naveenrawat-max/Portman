@@ -4,6 +4,7 @@ from . import views_accounts as accounts
 from . import views_dashboard as dashboard
 from . import views_public as public
 from . import views_export as export
+from . import views_github as github
 from . import views_share as share
 from . import views_reports as reports
 from . import views_settings as settings_views
@@ -38,9 +39,11 @@ urlpatterns = [
     path('dashboard/project-image/<int:pk>/delete/', dashboard.delete_project_image, name='delete_project_image'),
     path('dashboard/project-image/<int:pk>/move/', dashboard.move_project_image, name='move_project_image'),
     path('dashboard/link-previews/refresh/', dashboard.refresh_link_previews, name='refresh_link_previews'),
+    path('dashboard/github/', github.github_import_view, name='github_import'),
     path('dashboard/share/', share.share, name='share'),
     path('dashboard/share/create/', share.share_create, name='share_create'),
     path('dashboard/share/<int:pk>/update/', share.share_update, name='share_update'),
+    path('dashboard/share/<int:pk>/details/', share.share_details, name='share_details'),
     path('dashboard/share/<int:pk>/disable/', share.share_disable, name='share_disable'),
     *section_urls(),
     path('dashboard/export-pdf/', export.export_pdf, name='export_pdf'),

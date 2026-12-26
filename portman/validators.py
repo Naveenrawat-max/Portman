@@ -34,7 +34,7 @@ YEARS_MIN, YEARS_MAX = 0, 60
 TEXT_MAX = 3000          # description and tools_used fields
 MAX_ITEMS = {            # entries per dashboard section (custom links have their own cap below)
     'project': 30, 'work_experience': 30, 'education': 20, 'skill': 50, 'technology': 50,
-    'certification': 50, 'publication': 50, 'achievement': 50,
+    'certification': 50, 'publication': 50, 'achievement': 50, 'language': 20,
 }
 MAX_FEATURED_PROJECTS = 3
 MAX_PROJECT_IMAGES = 6

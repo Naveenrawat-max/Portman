@@ -2,7 +2,8 @@
 {% if key == 'summary' %}{% for item in items %}<p>{{ item|linebreaksbr }}</p>{% endfor %}
 {% elif key == 'skill' %}<p>{% for i in items %}{{ i.name }} ({{ i.level }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
 {% elif key == 'technology' %}<p>{% for i in items %}{{ i.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
-{% elif key == 'link' %}{% for i in items %}<p>{{ i.label }}: {{ i.url|softwrap:wrap_at }}</p>{% endfor %}
+{% elif key == 'language' %}<p>{% for i in items %}{{ i.name }} ({{ i.get_level_display }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% elif key == 'link' %}{% for i in items %}<p>{{ i.label }}: {% if wrap_at %}{{ i.url|shorturl|softwrap:wrap_at }}{% else %}{{ i.url }}{% endif %}</p>{% endfor %}
 {% else %}{% for i in items %}<div class="entry">
 {% if key == 'work_experience' %}<p><b>{{ i.position }}</b>, {{ i.company_name }}{% if i.location %}, {{ i.location }}{% endif %}</p>
 <p class="dim">{{ i.start_date|date:"M Y" }} - {% if i.is_current or not i.end_date %}Present{% else %}{{ i.end_date|date:"M Y" }}{% endif %}</p>
@@ -16,4 +17,7 @@
 {% elif key == 'publication' %}<p><b>{{ i.title }}</b></p><p class="dim">{{ i.publication_date|date:"M Y" }}{% if i.link %} - {{ i.link }}{% endif %}</p>
 {% elif key == 'achievement' %}<p><b>{{ i.title }}</b></p><p class="dim">{{ i.date|date:"M Y" }}</p>
 {% endif %}{% if i.description %}<p>{{ i.description|linebreaksbr }}</p>{% endif %}
+{% if key == 'project' %}{% if i.problem %}<p><b>Problem:</b> {{ i.problem|linebreaksbr }}</p>{% endif %}
+{% if i.approach %}<p><b>Approach:</b> {{ i.approach|linebreaksbr }}</p>{% endif %}
+{% if i.outcome %}<p><b>Outcome:</b> {{ i.outcome|linebreaksbr }}</p>{% endif %}{% endif %}
 </div>{% endfor %}{% endif %}

@@ -1,4 +1,6 @@
-<h1>{{ name }}</h1>
+{% if photo %}<table><tr><td>
+{% endif %}<h1>{{ name }}</h1>
 {% if profile.headline %}<p class="headline">{{ profile.headline }}</p>{% endif %}
 {% if contact %}<p class="dim">{{ contact|join:" | " }}</p>{% endif %}
 {% if web %}<p class="dim">{{ web|join:" | " }}</p>{% endif %}
+{% if photo %}</td><td width="100" align="right"><img src="{{ photo.url }}" width="{{ photo.width }}" height="{{ photo.height }}"></td></tr></table>{% endif %}

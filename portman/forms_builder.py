@@ -5,7 +5,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from . import validators as rules
 from .models import (
-    Achievement, Certification, CustomLink, Education, Profile, Project, Publication, Skill,
+    Achievement, Certification, CustomLink, Education, Language, Profile, Project, Publication, Skill,
     ToolTechnology, WorkExperience)
 from .services.images import process_image
 
@@ -26,7 +26,11 @@ class OwnedForm(forms.ModelForm):
         self.profile = profile
         for field in self.fields.values():
             widget = field.widget
-            css = CHECK_CLASS if isinstance(widget, forms.CheckboxInput) else FIELD_CLASS
+            # A checkbox list copies its class to the wrapper and every box, so it gets no sizing.
+            if isinstance(widget, forms.CheckboxSelectMultiple):
+                css = ''
+            else:
+                css = CHECK_CLASS if isinstance(widget, forms.CheckboxInput) else FIELD_CLASS
             widget.attrs['class'] = f"{widget.attrs.get('class', '')} {css}".strip()
             if isinstance(field, forms.URLField):
                 field.validators.append(rules.validate_http_url)
@@ -69,10 +73,18 @@ class ProjectForm(OwnedForm):
     class Meta:
         model = Project
         fields = ['title', 'role', 'description', 'tools_used', 'start_date', 'end_date',
-                  'live_url', 'repository_url', 'featured']
-        labels = {'role': 'Your role', 'featured': 'Feature this project (max 3)'}
+                  'live_url', 'repository_url', 'problem', 'approach', 'outcome', 'video_url', 'featured']
+        labels = {'role': 'Your role', 'featured': 'Feature this project (max 3)',
+                  'problem': 'The problem', 'approach': 'Your approach', 'outcome': 'The outcome',
+                  'video_url': 'Demo video link'}
+        help_texts = {'video_url': 'YouTube, Vimeo and Loom videos play on your page. '
+                                   'Other links are shown as a link.'}
         widgets = {'start_date': date_widget(), 'end_date': date_widget(),
-                   'description': forms.Textarea(attrs={'rows': 3})}
+                   'description': forms.Textarea(attrs={'rows': 3}),
+                   'tools_used': forms.Textarea(attrs={'rows': 2}),
+                   'problem': forms.Textarea(attrs={'rows': 3}),
+                   'approach': forms.Textarea(attrs={'rows': 3}),
+                   'outcome': forms.Textarea(attrs={'rows': 3})}
 
     def clean_featured(self):
         featured = self.cleaned_data['featured']
@@ -105,13 +117,28 @@ class EducationForm(OwnedForm):
 class SkillForm(OwnedForm):
     class Meta:
         model = Skill
-        fields = ['name', 'level']
+        fields = ['name', 'level', 'projects']
+        labels = {'projects': 'Projects that show this skill'}
+        widgets = {'projects': forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only the owner's projects can be offered or accepted.
+        self.fields['projects'].queryset = (
+            Project.objects.filter(profile=self.profile) if self.profile else Project.objects.none())
 
 
 class ToolTechnologyForm(OwnedForm):
     class Meta:
         model = ToolTechnology
         fields = ['name', 'category']
+
+
+class LanguageForm(OwnedForm):
+    class Meta:
+        model = Language
+        fields = ['name', 'level']
+        labels = {'name': 'Language'}
 
 
 class CertificationForm(OwnedForm):

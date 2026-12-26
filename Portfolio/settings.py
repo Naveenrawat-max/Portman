@@ -133,6 +133,11 @@ DATABASES = {
 }
 
 
+if DATABASES['default']['ENGINE'].endswith('sqlite3'):
+    # Local use: background preview jobs write too. Wait for the lock, and take the write lock at
+    # the start of a transaction so SQLite never fails an upgrade with "database is locked".
+    DATABASES['default'].setdefault('OPTIONS', {}).update(timeout=20, transaction_mode='IMMEDIATE')
+
 # Password validation
 # https://docs.djangoproject.com/en/5.1/ref/settings/#auth-password-validators
 
@@ -271,5 +276,10 @@ LOGGING = {
 # Fetching linked pages' public metadata happens in a small background pool after a save (and in the
 # `refresh_link_previews` command), never during a page view. Off in tests: they opt in explicitly.
 LINK_PREVIEW_BACKGROUND = config('LINK_PREVIEW_BACKGROUND', default=not TESTING, cast=bool)
+
+# ---------------------   GITHUB IMPORT  ----------------
+# Optional: raises GitHub's request limit for the import page. Needs no scopes.
+GITHUB_TOKEN = config('GITHUB_TOKEN', default='')
+
 # The hourly refresh-and-purge job the web process starts after a request (needs the setting above).
 LINK_PREVIEW_MAINTENANCE = config('LINK_PREVIEW_MAINTENANCE', default=not TESTING, cast=bool)

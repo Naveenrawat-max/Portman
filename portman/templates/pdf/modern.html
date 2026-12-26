@@ -11,9 +11,10 @@
 .headline { margin-bottom: 8px; }
 </style></head><body>
 <div id="sidebar">
+{% if photo %}<p><img src="{{ photo.url }}" width="{{ photo.width }}" height="{{ photo.height }}"></p>{% endif %}
 {% with wrap_at=23 %}
 {% if contact or web %}<h2>Contact</h2>
-{% for c in contact %}<p>{{ c|softwrap:wrap_at }}</p>{% endfor %}{% for w in web %}<p>{{ w|softwrap:wrap_at }}</p>{% endfor %}{% endif %}
+{% for c in contact %}<p>{{ c|softwrap:wrap_at }}</p>{% endfor %}{% for w in web %}<p>{{ w|shorturl|softwrap:wrap_at }}</p>{% endfor %}{% endif %}
 {% for key, title, items in sidebar_sections %}
 <h2>{{ title }}</h2>
 {% include 'pdf/_entries.html' %}

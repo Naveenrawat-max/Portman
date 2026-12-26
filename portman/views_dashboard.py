@@ -141,6 +141,7 @@ def section_add(request, key):
         setattr(obj, section.owner_field, profile)
         setattr(obj, section.order_field, ordering.next_position(siblings, section.order_field))
         obj.save()
+        form.save_m2m()
         messages.success(request, f'Added {section.label}.')
         return redirect('dashboard')
     return _form_page(request, section, form, f'Add {section.label}')
