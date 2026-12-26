@@ -60,7 +60,8 @@ class DeployCheckTests(SimpleTestCase):
     def test_check_deploy_only_reports_documented_items(self):
         env = {k: v for k, v in os.environ.items() if k not in ('DEBUG',)}
         env.update(SECRET_KEY='x' * 10 + 'Kq9!zT' * 10, POSTGRES_URL='sqlite:///deploycheck.sqlite3',
-                   DEBUG='False', BEHIND_PROXY='True')
+                   DEBUG='False', BEHIND_PROXY='True',
+                   SITE_URL='https://portman.example.com', EMAIL_HOST='smtp.example.com')
         base = Path(settings.BASE_DIR)
         out = subprocess.run([sys.executable, 'manage.py', 'check', '--deploy'],
                              cwd=base, env=env, capture_output=True, text=True)
@@ -82,3 +83,24 @@ class MediaServingTests(TestCase):
                 r = self.client.get('/media/profiles/a.txt')
                 self.assertEqual(r.status_code, 200)
                 self.assertIn(self.client.get('/media/..%2f..%2fmanage.py').status_code, (400, 404))
+
+
+class ProductionConfigCheckTests(SimpleTestCase):
+    def run_check(self, **overrides):
+        from django.test import override_settings
+        from portman.checks import production_config_check
+        with override_settings(**overrides):
+            return {e.id for e in production_config_check(None)}
+
+    def test_flags_localhost_site_url_and_missing_email_host(self):
+        ids = self.run_check(DEBUG=False, SITE_URL='http://localhost:8000', EMAIL_HOST='',
+                             EMAIL_BACKEND='django.core.mail.backends.console.EmailBackend')
+        self.assertEqual(ids, {'portman.E001', 'portman.E002'})
+
+    def test_clean_production_config_passes(self):
+        self.assertEqual(self.run_check(DEBUG=False, SITE_URL='https://portman.example.com',
+                                        EMAIL_HOST='smtp.example.com',
+                                        EMAIL_BACKEND='django.core.mail.backends.smtp.EmailBackend'), set())
+
+    def test_debug_is_exempt(self):
+        self.assertEqual(self.run_check(DEBUG=True, SITE_URL='http://localhost:8000', EMAIL_HOST=''), set())
