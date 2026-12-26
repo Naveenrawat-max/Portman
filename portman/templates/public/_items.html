@@ -1,6 +1,6 @@
-{% if key == 'skills' or key == 'tools' %}
+{% if key == 'skills' or key == 'tools' or key == 'languages' %}
 <ul class="flex flex-wrap gap-2">
-    {% for i in items %}<li class="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-200 text-sm">{{ i.name }}{% if key == 'skills' %} <span class="text-cyan-400/70">({{ i.level }})</span>{% endif %}</li>{% endfor %}
+    {% for i in items %}<li class="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-200 text-sm">{{ i.name }}{% if key == 'skills' %} <span class="text-cyan-400/70">({{ i.level }})</span>{% elif key == 'languages' %} <span class="text-cyan-400/70">({{ i.get_level_display }})</span>{% endif %}</li>{% endfor %}
 </ul>
 {% else %}
 <ul class="space-y-4">

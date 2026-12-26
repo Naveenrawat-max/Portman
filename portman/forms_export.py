@@ -18,6 +18,7 @@ class ExportForm(forms.Form):
     listed = forms.MultipleChoiceField(choices=[(k, k) for k in SECTION_KEYS], required=False)
     include_email = forms.BooleanField(required=False)
     include_phone = forms.BooleanField(required=False)
+    include_photo = forms.BooleanField(required=False)
 
     def options(self, post):
         """ExportOptions from validated data. `listed` sections filter entries to the ticked ids."""
@@ -31,4 +32,5 @@ class ExportForm(forms.Form):
             entries[key] = ids   # foreign ids never match: items come from the owner's profile
         return ExportOptions(
             template=data['template'], page_size=data['page_size'], sections=tuple(data['sections']),
-            entries=entries, include_email=data['include_email'], include_phone=data['include_phone'])
+            entries=entries, include_email=data['include_email'], include_phone=data['include_phone'],
+            include_photo=data['include_photo'])

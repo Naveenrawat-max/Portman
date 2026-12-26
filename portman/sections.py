@@ -41,6 +41,7 @@ SECTIONS = [
     Section('skill', 'Skills', 'skill', m.Skill, f.SkillForm, 'skills'),
     Section('technology', 'Tools and technologies', 'tool', m.ToolTechnology,
             f.ToolTechnologyForm, 'tools'),
+    Section('language', 'Languages', 'language', m.Language, f.LanguageForm, 'languages'),
     Section('certification', 'Certifications', 'certification', m.Certification,
             f.CertificationForm, 'certifications'),
     Section('publication', 'Publications', 'publication', m.Publication,

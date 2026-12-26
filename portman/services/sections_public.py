@@ -1,7 +1,7 @@
 """Builds the ordered list of non-empty sections shown on a public portfolio (PRD U2 order).
 
 Order after the header: job preferences, featured projects, other projects, work experience,
-education, skills, tools, certifications, publications, achievements.
+education, skills, tools, languages, certifications, publications, achievements.
 """
 from ..models import Project
 
@@ -13,6 +13,7 @@ ORDER = [
     ('education', 'Education'),
     ('skills', 'Skills'),
     ('tools', 'Tools and technologies'),
+    ('languages', 'Languages'),
     ('certifications', 'Certifications'),
     ('publications', 'Publications'),
     ('achievements', 'Achievements'),
