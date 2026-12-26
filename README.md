@@ -112,10 +112,18 @@ value degrades to coarse limits rather than an error.
 |---|---|
 | `python manage.py purge_view_hashes` | Deletes visitor hashes older than 24 hours. Daily totals are kept. Without it the table only grows (counts stay correct). |
 | `python manage.py clearsessions` | Removes expired database sessions. |
+| `python manage.py refresh_link_previews` | Fetches the public metadata (title, description, picture) of links that are pending or older than 14 days, at most `--limit` (default 100) per run, retrying failures after 1 h, 6 h, 24 h and then weekly. It also deletes cached previews (and their images) that no profile has linked for 30 days; skip that with `--no-purge`. |
 | `python manage.py purge_cache` | Deletes expired rows from `portman_cache_table`. The database cache only drops a row when its exact key is read again, so rate-limit entries would otherwise stay long after they expire. |
 
-On Render add three cron jobs with the same build and env as the web service, for example
-`0 3 * * * python manage.py purge_cache` (and likewise for the other two).
+On Render add four cron jobs with the same build and env as the web service, for example
+`0 3 * * * python manage.py purge_cache` (and likewise for the other three, e.g.
+`30 3 * * * python manage.py refresh_link_previews`).
+
+**Outbound HTTP:** the server itself fetches the pages candidates link to (link previews). Requests
+go only to public addresses on ports 80/443, are made after a save or by the cron job (never while a
+visitor views a page), and carry no user data. The host must allow outbound HTTP/HTTPS; if it does not,
+cards simply stay on the hostname-and-URL fallback. Set `LINK_PREVIEW_BACKGROUND=false` to turn off the
+after-save fetching and rely on the cron job alone.
 
 Rate-limit counters hold only a keyed hash of the client address (IPv6 clients are counted
 per /64) and are updated under a row lock, so several gunicorn workers share exact counts.

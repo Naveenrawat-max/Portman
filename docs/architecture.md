@@ -28,9 +28,9 @@ and a small amount of Alpine.js. Business rules live in plain modules under
 - `portman/services/`: `accounts`, `verification`, `email_change`, `username_change`,
   `usernames`, `ratelimit`, `images` (re-encode uploads), `blur` (pre-blurred thumbnail),
   `visibility` (who may see what), `sharing`, `sections_public`, `completeness`, `ordering`,
-  `pdf`, `export_data`, `views_counter`, `stats`, `moderation`.
+  `pdf`, `export_data`, `views_counter`, `stats`, `moderation`, `link_fetch`, `link_previews`.
 - `portman/admin.py`: admin with moderation actions. `management/commands/purge_view_hashes.py`:
-  daily cleanup.
+  daily cleanup. `management/commands/refresh_link_previews.py`: link-preview refresh and purge.
 - `theme/`: Tailwind app (built CSS committed). `templates/`: project-level base, errors,
   auth pages. `portman/templates/`: dashboard, public profile and PDF templates.
 
@@ -43,6 +43,35 @@ preferences, optional salary. Children of `Profile`: `WorkExperience`, `Skill`, 
 `ToolTechnology`, `CustomLink`. Sharing and stats: `ShareLink` (random key, expiry),
 `ProfileView` (salted visitor hash per day, purged after 24 h), `DailyViewCount`.
 Moderation: `Report`, `UsernameRedirect` (old name kept 90 days).
+`LinkPreview` is a global cache keyed by the sha256 of a normalised URL (not tied to a profile):
+title, description, site name, a locally stored WebP thumbnail and a fetch status.
+
+## Link previews
+
+Every link a candidate adds (project live/repository URL, custom links, website/LinkedIn/GitHub,
+credential and publication links) is shown as a preview card on the public profile and with a
+status chip on the dashboard.
+
+- Page views never fetch. `public_profile` and `dashboard` only call
+  `link_previews.previews_for(urls)`: one query for all URLs on the page. Pending, failed or
+  blocked rows render a fallback card (hostname and URL, no image).
+- Saving a model with a URL field (signals in `signals.py`) creates a `pending` row inside the
+  transaction and, on commit, hands the URL hash to a `ThreadPoolExecutor` (2 workers, at most
+  50 queued or running jobs; extra jobs are dropped and stay `pending`). Disabled in tests via
+  `LINK_PREVIEW_BACKGROUND`.
+- `manage.py refresh_link_previews` (daily) fetches pending rows first, then rows older than
+  14 days, up to `--limit` (default 100). A failing URL is retried after 1 h, 6 h, 24 h, then every
+  7 days. The same run deletes rows no profile has used for 30 days, and their images.
+- The dashboard button POSTs to `/dashboard/link-previews/refresh/` (10 per hour per user) and
+  re-queues only the signed-in user's URLs.
+- `services/link_fetch.py` is the only code that makes outbound requests for this. It allows
+  http/https on ports 80/443 only, no credentials in the URL, resolves the host once and requires every
+  answer to be a globally routable address, connects to that validated IP (TLS still verifies the
+  hostname), follows at most 3 redirects and validates every hop, caps time (about 6 s), HTML
+  (512 KB, stops at `</head>`) and images (2 MB), accepts only HTML and jpeg/png/webp/gif, refuses
+  compressed bodies, and sends no cookies or user data (`User-Agent: PortmanLinkPreview/1.0`).
+  Images are decoded with Pillow (pixel cap, format allow-list) and re-encoded to a thumbnail up to
+  600 px wide under `media/previews/`; third-party images are never hotlinked.
 
 ## URL map
 
