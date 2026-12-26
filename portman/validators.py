@@ -31,6 +31,11 @@ def validate_username(value):
 # --- Profile builder rules ---------------------------------------------------
 HEADLINE_MAX, BIO_MAX = 120, 1000
 YEARS_MIN, YEARS_MAX = 0, 60
+TEXT_MAX = 3000          # description and tools_used fields
+MAX_ITEMS = {            # entries per dashboard section (custom links have their own cap below)
+    'project': 30, 'work_experience': 30, 'education': 20, 'skill': 50, 'technology': 50,
+    'certification': 50, 'publication': 50, 'achievement': 50,
+}
 MAX_FEATURED_PROJECTS = 3
 MAX_PROJECT_IMAGES = 6
 MAX_CUSTOM_LINKS = 5
@@ -63,6 +68,16 @@ def validate_headline(value):
 def validate_bio(value):
     if len(value or '') > BIO_MAX:
         raise ValidationError(f'Bio can be at most {BIO_MAX} characters.', code='bio_length')
+
+
+def validate_long_text(value):
+    """Cap on free-text fields such as descriptions: keeps pages and PDF exports small."""
+    if len(value or '') > TEXT_MAX:
+        raise ValidationError(f'Text can be at most {TEXT_MAX} characters.', code='text_length')
+
+
+def validate_item_count(existing, limit, label):
+    _check_room(existing, limit, f'You can add at most {limit} {label}.', 'item_limit')
 
 
 def validate_years_experience(value):

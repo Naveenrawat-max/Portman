@@ -6,6 +6,7 @@ One entry drives the generic add/edit/delete/move views, URL names
 from dataclasses import dataclass
 
 from . import forms_builder as f
+from . import validators as rules
 from . import models as m
 
 
@@ -19,6 +20,10 @@ class Section:
     related: str               # profile.<related> gives the items
     owner_field: str = 'profile'   # FK on the model that points at Profile
     order_field: str = 'position'
+
+    @property
+    def max_items(self):
+        return rules.MAX_ITEMS.get(self.key, rules.MAX_CUSTOM_LINKS)
 
     def items(self, profile):
         return getattr(profile, self.related).all()

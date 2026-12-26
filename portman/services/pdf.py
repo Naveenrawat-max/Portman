@@ -32,6 +32,14 @@ class PdfError(Exception):
     """Rendering failed."""
 
 
+class PdfTooLarge(PdfError):
+    """The selected text is over the render budget; nothing was rendered."""
+
+
+MAX_TOTAL_CHARS = 100_000   # all selected text; rendering time grows faster than linearly
+MAX_TOTAL_LINES = 2_000
+
+
 @dataclass
 class ExportOptions:
     template: str = 'classic'
@@ -134,8 +142,34 @@ def resource_policy():
                                 extra_roots=tuple(roots[1:]), allow_local_outside_base=False)
 
 
+def _texts(item):
+    if isinstance(item, str):
+        yield item
+        return
+    for fld in item._meta.concrete_fields:
+        value = getattr(item, fld.attname, None)
+        if isinstance(value, str):
+            yield value
+
+
+def check_budget(sections):
+    """Refuse oversized selections before rendering. Also covers rows saved before the caps."""
+    chars = lines = 0
+    for _key, _title, items in sections:
+        for item in items:
+            for text in _texts(item):
+                chars += len(text)
+                lines += text.count('\n') + 1
+    if chars > MAX_TOTAL_CHARS or lines > MAX_TOTAL_LINES:
+        raise PdfTooLarge(
+            'The selected content is too long to export. Untick some sections or entries, '
+            'or shorten long descriptions, and try again.')
+
+
 def build_resume_pdf(profile, options):
-    html = render_to_string(f'pdf/{options.template}.html', build_context(profile, options))
+    context = build_context(profile, options)
+    check_budget(context['sections'])
+    html = render_to_string(f'pdf/{options.template}.html', context)
     out = io.BytesIO()
     try:
         result = pisa.CreatePDF(html, dest=out, encoding='utf-8', link_callback=link_callback,

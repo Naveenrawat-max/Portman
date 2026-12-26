@@ -106,10 +106,15 @@ def _form_page(request, section, form, title):
 def section_add(request, key):
     section, profile = BY_KEY[key], _profile(request)
     form = section.form(request.POST or None, profile=profile)
+    siblings = section.model.objects.filter(**section.filter_kwargs(profile))
     if request.method == 'POST' and form.is_valid():
+        try:
+            rules.validate_item_count(siblings.count(), section.max_items, section.title.lower())
+        except ValidationError as exc:
+            form.add_error(None, exc)
+            return _form_page(request, section, form, f'Add {section.label}')
         obj = form.save(commit=False)
         setattr(obj, section.owner_field, profile)
-        siblings = section.model.objects.filter(**section.filter_kwargs(profile))
         setattr(obj, section.order_field, ordering.next_position(siblings, section.order_field))
         obj.save()
         messages.success(request, f'Added {section.label}.')

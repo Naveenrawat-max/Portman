@@ -10,7 +10,7 @@ from .forms_export import SIZE_CHOICES, TEMPLATE_CHOICES, ExportForm
 from .sections import SECTIONS
 from .services import pdf, ratelimit
 
-LIMIT = 30
+LIMIT = 10
 WINDOW = 3600
 
 
@@ -35,6 +35,8 @@ def export_pdf(request):
         return _page(request, profile, 429, 'Too many exports. Try again in an hour.')
     try:
         data = pdf.build_resume_pdf(profile, form.options(request.POST))
+    except pdf.PdfTooLarge as exc:
+        return _page(request, profile, 400, str(exc))
     except pdf.PdfError:
         return _page(request, profile, 500, 'Could not build the PDF. Please try again.')
     response = HttpResponse(data, content_type='application/pdf')

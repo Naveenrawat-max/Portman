@@ -152,7 +152,7 @@ class ExportViewTests(PdfBase):
         self.assertEqual(self.post({'sections': ['nope']}).status_code, 400)
 
     def test_rate_limited_per_user(self):
-        for _ in range(30):
+        for _ in range(10):
             self.assertEqual(self.post({'sections': ['skill']}).status_code, 200)
         self.assertEqual(self.post({'sections': ['skill']}).status_code, 429)
         self.client.force_login(self.other)
@@ -285,3 +285,35 @@ class HardeningFixTests(PdfBase):
             with self.assertRaises(ResourceAccessError):
                 (policy.check_url(bad) if bad.startswith('http') else policy.check_path(__import__('pathlib').Path(bad)))
         policy.check_path(__import__('pathlib').Path(pdf.FONT_DIR) / 'DejaVuSans.ttf')
+
+
+class PdfSizeLimitTests(PdfBase):
+    """Oversized text must be refused before rendering, including rows saved earlier."""
+
+    def test_oversized_saved_rows_rejected_before_render(self):
+        from unittest import mock
+        m.Project.objects.filter(pk=self.proj.pk).update(description='x ' * 200000)
+        with mock.patch('portman.services.pdf.pisa.CreatePDF') as render:
+            r = self.post({'sections': ['project']})
+        render.assert_not_called()
+        self.assertEqual(r.status_code, 400)
+        self.assertContains(r, 'too long', status_code=400)
+
+    def test_build_raises_pdf_too_large(self):
+        m.Achievement.objects.create(profile=self.p, title='t', date=D(2020, 1, 1),
+                                     description='y' * 150000)
+        with self.assertRaises(pdf.PdfTooLarge):
+            pdf.build_resume_pdf(self.p, pdf.ExportOptions(sections=('achievement',)))
+
+    def test_many_short_lines_rejected(self):
+        m.Achievement.objects.create(profile=self.p, title='t', date=D(2020, 1, 1),
+                                     description='\n'.join(['a'] * 5000))
+        with self.assertRaises(pdf.PdfTooLarge):
+            pdf.build_resume_pdf(self.p, pdf.ExportOptions(sections=('achievement',)))
+
+    def test_unticked_oversized_section_does_not_block(self):
+        m.Project.objects.filter(pk=self.proj.pk).update(description='x ' * 200000)
+        self.assertEqual(self.post({'sections': ['skill']}).status_code, 200)
+
+    def test_normal_profile_still_exports(self):
+        self.assertEqual(self.post().status_code, 200)

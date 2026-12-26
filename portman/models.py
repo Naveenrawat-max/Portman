@@ -4,7 +4,7 @@ from django.db import models
 from django.contrib.auth.models import User
 
 from .validators import (
-    validate_bio, validate_headline, validate_salary, validate_username, validate_years_experience)
+    validate_bio, validate_headline, validate_long_text, validate_salary, validate_username, validate_years_experience)
 
 class Profile(models.Model):
     VISIBILITY_CHOICES = [('hidden', 'Hidden'), ('open', 'Open')]
@@ -53,7 +53,7 @@ class WorkExperience(models.Model):
     position = models.CharField(max_length=255)
     start_date = models.DateField()
     end_date = models.DateField(blank=True, null=True)
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, validators=[validate_long_text])
     employment_type = models.CharField(max_length=20, choices=EMPLOYMENT_CHOICES, default='full_time')
     location = models.CharField(max_length=100, blank=True)
     is_current = models.BooleanField(default=False)
@@ -94,7 +94,7 @@ class Education(models.Model):
     degree = models.CharField(max_length=100)
     start_date = models.PositiveIntegerField()
     end_date = models.PositiveIntegerField()
-    description = models.TextField(blank=True, null=True)
+    description = models.TextField(blank=True, null=True, validators=[validate_long_text])
     field_of_study = models.CharField(max_length=150, blank=True)
     position = models.PositiveIntegerField(default=0)
 
@@ -123,8 +123,9 @@ class Certification(models.Model):
 
 class Project(models.Model):
     title = models.CharField(max_length=255)
-    description = models.TextField()
-    tools_used = models.TextField(help_text="Comma-separated list of tools/technologies")
+    description = models.TextField(validators=[validate_long_text])
+    tools_used = models.TextField(
+        help_text="Comma-separated list of tools/technologies", validators=[validate_long_text])
     start_date = models.DateField()
     end_date = models.DateField(blank=True, null=True)
     live_url= models.URLField(blank=True, null=True, help_text="Link to the live version of the project")
@@ -156,7 +157,7 @@ class ProjectImage(models.Model):
 
 class Achievement(models.Model):
     title = models.CharField(max_length=255)
-    description = models.TextField(blank=True)
+    description = models.TextField(blank=True, validators=[validate_long_text])
     date = models.DateField()
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="achievements")
     position = models.PositiveIntegerField(default=0)
@@ -171,7 +172,8 @@ class Achievement(models.Model):
 class Publication(models.Model):
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="publications")
     title = models.CharField(max_length=255)
-    description = models.TextField(blank=True, help_text="Brief description of the publication")
+    description = models.TextField(
+        blank=True, help_text="Brief description of the publication", validators=[validate_long_text])
     publication_date = models.DateField()
     link = models.URLField(blank=True, null=True, help_text="Link to the publication (if available)")
     position = models.PositiveIntegerField(default=0)

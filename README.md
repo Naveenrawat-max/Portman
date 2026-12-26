@@ -73,7 +73,9 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 
   `createcachetable` is required: rate limits and view de-duplication use the shared
   database cache (`portman_cache_table`) so all workers agree. It is idempotent.
-- Start command: `gunicorn Portfolio.wsgi:application`
+- Start command: `gunicorn Portfolio.wsgi:application --workers 3 --timeout 60`
+  (several workers so one slow PDF export cannot stall the site; the rate limits and the
+  database cache are shared between workers).
 - Set the environment variables above (at least `SECRET_KEY`, `POSTGRES_URL`, `SITE_URL`,
   `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `EMAIL_*` for real mail).
 - Attach a persistent disk and mount it at the `media/` directory (uploads are written there
