@@ -1,7 +1,7 @@
 """Fetch link previews that are pending or stale, then drop rows nobody links to any more.
 
 The web process already does this hourly, so no schedule is needed. Run it by hand only, on the web
-service itself: preview images are files on its disk, so never schedule it as a separate Render cron job. Pending rows go first, then rows older than 14 days; rows that failed are
+service itself when storage is local (preview images are then files on its disk). Pending rows go first, then rows older than 14 days; rows that failed are
 retried after 1 h, 6 h, 24 h and then every 7 days. `--limit` caps the work of one run.
 """
 from django.core.management.base import BaseCommand

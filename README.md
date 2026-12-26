@@ -69,7 +69,7 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 - Build command:
 
   ```
-  pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py createcachetable
+  pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py createcachetable && python manage.py sync_media
   ```
 
   `createcachetable` is required: rate limits and view de-duplication use the shared
@@ -79,12 +79,28 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
   database cache are shared between workers).
 - Set the environment variables above (at least `SECRET_KEY`, `POSTGRES_URL`, `SITE_URL`,
   `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `EMAIL_*` for real mail).
-- Attach a persistent disk and mount it at the `media/` directory (uploads are written there
-  and served by the app at `/media/`). Without a disk, uploads vanish on every deploy.
+- Uploaded pictures need somewhere permanent: use Supabase Storage (below), or attach a
+  persistent disk at `media/`. With neither, uploads vanish whenever the service restarts.
 - `staticfiles/` is build output (git-ignored); the compiled Tailwind CSS in
   `theme/static/css/dist/styles.css` is committed, so no Node build is needed on the server.
   After changing templates with new Tailwind classes run `npm run build` in `theme/static_src`
   locally and commit the result.
+
+### Pictures in Supabase Storage (free plan)
+
+1. In Supabase open **Storage**, create a bucket named `media` and switch **Public bucket** on.
+2. In **Storage** settings, find the S3 connection: copy the **endpoint** and **region**, and create
+   an **access key**. The secret is shown once. These keys can change every file, so keep them
+   only in the host's environment.
+3. Set all five variables (a partial set stops the app at startup):
+   `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID`,
+   `SUPABASE_S3_SECRET_ACCESS_KEY`, `SUPABASE_BUCKET=media`.
+4. Keep `&& python manage.py sync_media` at the end of the build command. It copies pictures that
+   are still only in `media/` in the repository, under the same names, and skips ones already there.
+
+Visitors load pictures straight from Supabase and count against its 5 GB cached and 5 GB uncached
+egress a month. Uploads are scaled down (profile photos 800 px, project images 1280 px) and browsers
+keep them for a week. Without these variables the app uses the local `media/` folder.
 
 ### Verify the client IP header on Render (`TRUSTED_PROXY_COUNT`)
 
@@ -153,9 +169,8 @@ Limits to know:
 The web process refreshes pending and stale previews (older than 14 days, 20 per run) and purges ones no
 profile has linked for a day. It starts this in the background after a request, at most once an hour.
 
-**Do not run `refresh_link_previews` as a separate Render cron job.** Preview images are files in `media/`
-on the web service's disk, which a cron job cannot reach: it would record images that do not exist there.
-The command remains for manual use in the web service's shell.
+**Do not run `refresh_link_previews` as a separate Render cron job.** With local storage, preview images are files on
+the web service's disk, which a cron job cannot reach. The command remains for manual use.
 
 **Outbound HTTP:** the server itself fetches the pages candidates link to (link previews). Requests
 go only to public addresses on ports 80/443 (never to this site), are made in the background (never while
@@ -214,7 +229,7 @@ admin and run `migrate` again.
 
 - Take a `pg_dump` of the database daily (for example `pg_dump -Fc "$POSTGRES_URL" > portman-$(date +%F).dump`),
   keep 7 days, and copy the dumps off the host.
-- Back up the `media/` disk the same way (daily snapshot or `rsync`).
+- Back up pictures too (the Supabase bucket, or the `media/` disk).
 - Test a restore regularly: `createdb restore_test && pg_restore -d restore_test portman-YYYY-MM-DD.dump`,
   then point a local `POSTGRES_URL` at it and open the app. An untested backup is not a backup.
 
@@ -222,7 +237,7 @@ admin and run `migrate` again.
 
 - PDF export uses built-in Latin fonts only. Names in CJK, Cyrillic, Arabic and similar
   scripts render as boxes. Bundle a Unicode TTF font.
-- Uploaded media lives on the local disk and is served by the app. Move to object storage
+- Without Supabase Storage, media lives on the local disk and is served by the app; move to object storage
   (S3 compatible) with signed or CDN URLs.
 - Media file names are random but public: anyone who knows a URL can fetch the file, also
   for hidden profiles. Use private storage with expiring URLs.
