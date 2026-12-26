@@ -27,8 +27,10 @@ def expiry_from_choice(choice, custom_date, now):
             raise ValueError('Pick a date.')
         if custom_date <= timezone.localdate(now):
             raise ValueError('The date must be in the future.')
-        end = datetime.datetime.combine(custom_date, datetime.time(23, 59, 59))
-        return timezone.make_aware(end, timezone.get_current_timezone())
+        # Last second of the day = next local midnight minus 1s; subtracting on an aware value
+        # (UTC arithmetic) is correct even when a DST change falls around midnight.
+        next_midnight = datetime.datetime.combine(custom_date + datetime.timedelta(days=1), datetime.time.min)
+        return timezone.make_aware(next_midnight, timezone.get_current_timezone()) - datetime.timedelta(seconds=1)
     raise ValueError('Unknown expiry choice.')
 
 

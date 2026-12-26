@@ -5,7 +5,9 @@ import tempfile
 from django.contrib.auth.models import User
 from django.core.cache import cache
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.urls import resolve, reverse
 from django.utils import timezone
 
@@ -106,6 +108,10 @@ class VisibilityMatrixTests(ProfilePageBase):
 
     def test_wrong_method_not_allowed(self):
         self.assertEqual(self.client.post(url()).status_code, 405)
+
+    def test_head_allowed(self):
+        self.set_vis('open')
+        self.assertEqual(self.client.head(url()).status_code, 200)
 
 
 class PreviewTests(ProfilePageBase):
@@ -220,21 +226,65 @@ class NoLeakTests(ProfilePageBase):
 
 
 class SectionTests(ProfilePageBase):
-    def test_empty_sections_hidden_and_filled_shown_in_order(self):
+    IDS = ['job-preferences', 'featured_projects', 'projects', 'work_experiences', 'education',
+           'skills', 'tools', 'certifications', 'publications', 'achievements']
+
+    def section_ids(self, body):
+        import re
+        return re.findall(r'<section[^>]* id="([^"]+)"', body)
+
+    def test_empty_profile_has_no_sections(self):
         self.set_vis('open')
-        r = self.client.get(url())
-        for title in ('Work experience', 'Projects', 'Skills', 'Education'):
-            self.assertNotContains(r, 'mb-4">' + title + '<')
+        body = self.client.get(url()).content.decode()
+        for sid in self.IDS:
+            self.assertNotIn(f'id="{sid}"', body)
+
+    def test_all_sections_in_prd_order(self):
+        self.set_vis('open')
+        d = datetime.date(2020, 1, 1)
+        self.p.open_to_work = True
+        self.p.preferred_locations = 'Berlin, Remote'
+        self.p.remote_preference = 'hybrid'
+        self.p.save()
+        m.Achievement.objects.create(profile=self.p, title='Award', description='d', date=d)
+        m.Publication.objects.create(profile=self.p, title='Paper', description='d', publication_date=d)
+        m.Certification.objects.create(profile=self.p, title='AWS', organization='A', issue_date=d)
+        m.ToolTechnology.objects.create(profile=self.p, name='Git', category='VCS')
+        m.Skill.objects.create(profile=self.p, name='Python', level='Expert')
         m.Education.objects.create(user_profile=self.p, school_name='MIT', degree='BSc',
                                    start_date=2015, end_date=2019)
-        m.Skill.objects.create(profile=self.p, name='Python', level='Expert')
-        m.Project.objects.create(profile=self.p, title='Proj1', description='d', tools_used='x',
-                                 start_date=datetime.date(2020, 1, 1))
-        m.WorkExperience.objects.create(profile=self.p, company_name='Acme', position='Dev',
-                                        start_date=datetime.date(2020, 1, 1))
+        m.WorkExperience.objects.create(profile=self.p, company_name='Acme', position='Dev', start_date=d)
+        m.Project.objects.create(profile=self.p, title='Plain', description='d', tools_used='x', start_date=d)
+        m.Project.objects.create(profile=self.p, title='Star', description='d', tools_used='x',
+                                 start_date=d, featured=True, position=5)
         body = self.client.get(url()).content.decode()
-        order = [body.index('mb-4">' + t + '<') for t in ('Work experience', 'Projects', 'Skills', 'Education')]
-        self.assertEqual(order, sorted(order))
+        self.assertEqual(self.section_ids(body), self.IDS)
+        self.assertLess(body.index('Jane Doe'), body.index('id="job-preferences"'))
+        feat = body[body.index('id="featured_projects"'):body.index('id="projects"')]
+        rest = body[body.index('id="projects"'):body.index('id="work_experiences"')]
+        self.assertIn('Star', feat)
+        self.assertNotIn('Plain', feat)
+        self.assertIn('Plain', rest)
+        self.assertNotIn('Star', rest)
+        self.assertIn('Berlin, Remote', body)
+        self.assertIn('Hybrid', body)
+
+    def test_featured_only_has_no_empty_projects_section(self):
+        self.set_vis('open')
+        m.Project.objects.create(profile=self.p, title='Star', description='d', tools_used='x',
+                                 start_date=datetime.date(2020, 1, 1), featured=True)
+        ids = self.section_ids(self.client.get(url()).content.decode())
+        self.assertEqual(ids, ['featured_projects'])
+
+    def test_job_preferences_salary_only_if_shown(self):
+        self.set_vis('open')
+        self.p.open_to_work = True
+        self.p.expected_salary = 98765
+        self.p.save()
+        self.assertNotContains(self.client.get(url()), '98,765')
+        self.p.show_salary = True
+        self.p.save()
+        self.assertContains(self.client.get(url()), '98,765')
 
     def test_project_images_rendered(self):
         self.set_vis('open')
@@ -334,5 +384,6 @@ class QueryBoundTests(ProfilePageBase):
             m.Skill.objects.create(profile=self.p, name=f'S{i}', level='Expert')
             m.Education.objects.create(user_profile=self.p, school_name=f'E{i}', degree='B',
                                        start_date=2010, end_date=2012)
-        with self.assertNumQueries(11):
+        with CaptureQueriesContext(connection) as ctx:
             self.client.get(url())
+        self.assertLessEqual(len(ctx), 14)

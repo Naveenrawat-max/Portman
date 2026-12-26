@@ -1,30 +1,45 @@
-"""Builds the ordered list of non-empty sections shown on a public portfolio (PRD U2 order)."""
-from django.db.models import Prefetch
+"""Builds the ordered list of non-empty sections shown on a public portfolio (PRD U2 order).
 
-from ..models import Project, ProjectImage
+Order after the header: job preferences, featured projects, other projects, work experience,
+education, skills, tools, certifications, publications, achievements.
+"""
+from ..models import Project
 
-# (key, title) in display order
+# (key, title) in display order; projects are split in two and handled separately
 ORDER = [
-    ('work_experiences', 'Work experience'),
+    ('featured_projects', 'Featured projects'),
     ('projects', 'Projects'),
+    ('work_experiences', 'Work experience'),
+    ('education', 'Education'),
     ('skills', 'Skills'),
     ('tools', 'Tools and technologies'),
-    ('education', 'Education'),
     ('certifications', 'Certifications'),
     ('publications', 'Publications'),
     ('achievements', 'Achievements'),
 ]
 
 
+def job_preferences(profile):
+    """Dict of what to show in the Job preferences section, or None when there is nothing."""
+    prefs = {
+        'open_to_work': profile.open_to_work,
+        'locations': profile.preferred_locations,
+        'remote': profile.get_remote_preference_display() if profile.remote_preference != 'any' else '',
+        'salary': profile.expected_salary if profile.show_salary and profile.expected_salary else None,
+        'currency': profile.salary_currency,
+    }
+    return prefs if any((prefs['open_to_work'], prefs['locations'], prefs['remote'], prefs['salary'])) else None
+
+
 def portfolio_sections(profile):
     """List of (key, title, items); sections without items are left out. Fixed query count."""
-    projects = Project.objects.filter(profile=profile).prefetch_related(
-        Prefetch('images', queryset=ProjectImage.objects.all()))
+    projects = list(Project.objects.filter(profile=profile).prefetch_related('images'))
+    featured = [p for p in projects if p.featured]
+    others = [p for p in projects if not p.featured]
+    by_key = {'featured_projects': featured, 'projects': others}
     result = []
     for key, title in ORDER:
-        items = list(projects) if key == 'projects' else list(getattr(profile, key).all())
-        if key == 'projects':
-            items.sort(key=lambda p: (not p.featured, p.position, p.pk))
+        items = by_key[key] if key in by_key else list(getattr(profile, key).all())
         if items:
             result.append((key, title, items))
     return result

@@ -10,7 +10,7 @@
         <p class="text-white font-semibold">{{ i.position }} <span class="text-gray-400 font-normal">at {{ i.company_name }}</span></p>
         <p class="text-gray-400 text-sm">{{ i.get_employment_type_display }}{% if i.location %} · {{ i.location }}{% endif %} · {{ i.start_date|date:"M Y" }} - {% if i.is_current or not i.end_date %}Present{% else %}{{ i.end_date|date:"M Y" }}{% endif %}</p>
         {% if i.description %}<p class="text-gray-300 mt-2 whitespace-pre-line">{{ i.description }}</p>{% endif %}
-        {% elif key == 'projects' %}
+        {% elif key == 'projects' or key == 'featured_projects' %}
         <p class="text-white font-semibold">{{ i.title }}{% if i.featured %} <i class="fas fa-star text-yellow-400 text-xs ml-1" title="Featured"></i>{% endif %}</p>
         {% if i.role %}<p class="text-cyan-400 text-sm">{{ i.role }}</p>{% endif %}
         <p class="text-gray-300 mt-1 whitespace-pre-line">{{ i.description }}</p>

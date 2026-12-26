@@ -1,13 +1,15 @@
 """Pre-blurred photo for Hidden cards, so the original detail is never sent to visitors."""
 import base64
+import hashlib
 import io
 
 from django.core.cache import cache
-from PIL import Image, ImageFilter, ImageOps
+from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
 
 TINY = 16      # downscale to 16x16: detail is gone before the blur
 OUT = 160
 CACHE_SECONDS = 3600
+UNREADABLE = (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError)
 
 
 def _render(field_file):
@@ -26,12 +28,12 @@ def blurred_data_uri(profile):
     pic = profile.profile_picture
     if not pic:
         return None
-    cache_key = f'blurred:{pic.name}'
+    cache_key = 'blurred:' + hashlib.sha256(pic.name.encode('utf-8')).hexdigest()
     uri = cache.get(cache_key)
     if uri is None:
         try:
             uri = _render(pic)
-        except Exception:
-            return None
+        except UNREADABLE:
+            uri = ''          # remember the failure so a broken file is not re-read every request
         cache.set(cache_key, uri, CACHE_SECONDS)
-    return uri
+    return uri or None

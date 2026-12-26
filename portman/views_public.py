@@ -4,11 +4,11 @@ from django.http import HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
-from django.views.decorators.http import require_GET
+from django.views.decorators.http import require_safe
 
 from .models import Profile
 from .services import blur, visibility
-from .services.sections_public import portfolio_sections
+from .services.sections_public import job_preferences, portfolio_sections
 
 NOINDEX = 'noindex, nofollow'
 
@@ -29,7 +29,7 @@ def _apply_headers(response, access):
     return response
 
 
-@require_GET
+@require_safe
 def public_profile(request, username):
     if username != username.lower():
         query = request.META.get('QUERY_STRING')
@@ -43,6 +43,7 @@ def public_profile(request, username):
                'page_url': request.build_absolute_uri(f'/{profile.username}/')}
     if access.full:
         context['sections'] = portfolio_sections(profile)
+        context['job_preferences'] = job_preferences(profile)
         context['display_name'] = profile.user.get_full_name() or profile.username
         if not access.noindex and profile.profile_picture:
             context['photo_abs'] = request.build_absolute_uri(profile.profile_picture.url)
@@ -57,7 +58,7 @@ def home(request):
     return render(request, 'index.html')
 
 
-@require_GET
+@require_safe
 def robots_txt(request):
     lines = ['User-agent: *', 'Disallow: /dashboard/', 'Disallow: /admin/', 'Disallow: /login/',
              'Disallow: /register/', 'Disallow: /verify/', 'Disallow: /reset/', 'Allow: /', '']

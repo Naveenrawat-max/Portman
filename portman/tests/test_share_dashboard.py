@@ -118,8 +118,12 @@ class ShareDashboardTests(TestCase):
         self.post('share_disable', args=[link.pk])
         link.refresh_from_db()
         self.assertFalse(link.active)
-        self.assertEqual(self.client.get(f'/jane-doe/?k={link.key}').status_code, 200)
-        self.assertNotContains(self.client.get(f'/jane-doe/?k={link.key}'), 'Bio-marker')
+        self.p.bio = 'Distinctive-bio-text'
+        self.p.save()
+        self.client.logout()
+        r = self.client.get(f'/jane-doe/?k={link.key}')
+        self.assertContains(r, 'This profile is hidden')
+        self.assertNotContains(r, 'Distinctive-bio-text')
 
     def test_disable_other_users_link_404(self):
         link = sharing.create_link(self.other.profile, None)
