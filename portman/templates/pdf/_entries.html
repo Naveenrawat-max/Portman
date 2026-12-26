@@ -16,4 +16,7 @@
 {% elif key == 'publication' %}<p><b>{{ i.title }}</b></p><p class="dim">{{ i.publication_date|date:"M Y" }}{% if i.link %} - {{ i.link }}{% endif %}</p>
 {% elif key == 'achievement' %}<p><b>{{ i.title }}</b></p><p class="dim">{{ i.date|date:"M Y" }}</p>
 {% endif %}{% if i.description %}<p>{{ i.description|linebreaksbr }}</p>{% endif %}
+{% if key == 'project' %}{% if i.problem %}<p><b>Problem:</b> {{ i.problem|linebreaksbr }}</p>{% endif %}
+{% if i.approach %}<p><b>Approach:</b> {{ i.approach|linebreaksbr }}</p>{% endif %}
+{% if i.outcome %}<p><b>Outcome:</b> {{ i.outcome|linebreaksbr }}</p>{% endif %}{% endif %}
 </div>{% endfor %}{% endif %}

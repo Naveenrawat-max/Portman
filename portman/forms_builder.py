@@ -26,7 +26,8 @@ class OwnedForm(forms.ModelForm):
         self.profile = profile
         for field in self.fields.values():
             widget = field.widget
-            css = CHECK_CLASS if isinstance(widget, forms.CheckboxInput) else FIELD_CLASS
+            checkbox = isinstance(widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple))
+            css = CHECK_CLASS if checkbox else FIELD_CLASS
             widget.attrs['class'] = f"{widget.attrs.get('class', '')} {css}".strip()
             if isinstance(field, forms.URLField):
                 field.validators.append(rules.validate_http_url)
@@ -69,10 +70,17 @@ class ProjectForm(OwnedForm):
     class Meta:
         model = Project
         fields = ['title', 'role', 'description', 'tools_used', 'start_date', 'end_date',
-                  'live_url', 'repository_url', 'featured']
-        labels = {'role': 'Your role', 'featured': 'Feature this project (max 3)'}
+                  'live_url', 'repository_url', 'problem', 'approach', 'outcome', 'video_url', 'featured']
+        labels = {'role': 'Your role', 'featured': 'Feature this project (max 3)',
+                  'problem': 'The problem', 'approach': 'Your approach', 'outcome': 'The outcome',
+                  'video_url': 'Demo video link'}
+        help_texts = {'video_url': 'YouTube, Vimeo and Loom videos play on your page. '
+                                   'Other links are shown as a link.'}
         widgets = {'start_date': date_widget(), 'end_date': date_widget(),
-                   'description': forms.Textarea(attrs={'rows': 3})}
+                   'description': forms.Textarea(attrs={'rows': 3}),
+                   'problem': forms.Textarea(attrs={'rows': 3}),
+                   'approach': forms.Textarea(attrs={'rows': 3}),
+                   'outcome': forms.Textarea(attrs={'rows': 3})}
 
     def clean_featured(self):
         featured = self.cleaned_data['featured']
@@ -105,7 +113,15 @@ class EducationForm(OwnedForm):
 class SkillForm(OwnedForm):
     class Meta:
         model = Skill
-        fields = ['name', 'level']
+        fields = ['name', 'level', 'projects']
+        labels = {'projects': 'Projects that show this skill'}
+        widgets = {'projects': forms.CheckboxSelectMultiple}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        # Only the owner's projects can be offered or accepted.
+        self.fields['projects'].queryset = (
+            Project.objects.filter(profile=self.profile) if self.profile else Project.objects.none())
 
 
 class ToolTechnologyForm(OwnedForm):
