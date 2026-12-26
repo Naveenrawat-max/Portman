@@ -1,0 +1,30 @@
+<div class="glass p-6 flex flex-col md:flex-row md:items-center gap-6">
+    {% if profile.profile_picture %}
+    <img src="{{ profile.profile_picture.url }}" alt="Profile photo"
+         class="rounded-full w-24 h-24 object-cover border-4 border-cyan-400">
+    {% else %}
+    <div class="flex items-center justify-center rounded-full w-24 h-24 bg-gray-700 border-4 border-cyan-400">
+        <i class="fas fa-user text-gray-400 text-4xl"></i>
+    </div>
+    {% endif %}
+    <div class="flex-1">
+        <h1 class="text-2xl font-bold text-white">{{ profile.user.get_full_name|default:profile.username }}</h1>
+        <p class="text-cyan-400">{{ profile.headline|default:"No headline yet" }}</p>
+        <p class="text-gray-400 text-sm">portman URL name: {{ profile.username }}</p>
+        <a href="{% url 'edit_profile' %}" class="inline-block mt-2 text-sm text-cyan-400 hover:text-cyan-300">
+            <i class="fas fa-pen mr-1"></i>Edit profile details</a>
+    </div>
+    <div class="text-center">
+        <p class="text-xs uppercase tracking-wider text-gray-400 mb-2">Visibility</p>
+        <form method="post" action="{% url 'set_visibility' %}" class="inline-flex rounded-lg overflow-hidden border border-gray-600">
+            {% csrf_token %}
+            <button name="visibility" value="open" type="submit"
+                    class="px-4 py-2 text-sm {% if profile.visibility == 'open' %}bg-cyan-500 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">Open</button>
+            <button name="visibility" value="hidden" type="submit"
+                    class="px-4 py-2 text-sm {% if profile.visibility == 'hidden' %}bg-cyan-500 text-white{% else %}bg-gray-700 text-gray-300 hover:bg-gray-600{% endif %}">Hidden</button>
+        </form>
+        <p class="text-xs text-gray-400 mt-2 max-w-xs">
+            {% if profile.visibility == 'open' %}Your portfolio is visible to everyone.{% else %}Only you can see your portfolio. Switch to Open to publish it.{% endif %}
+        </p>
+    </div>
+</div>

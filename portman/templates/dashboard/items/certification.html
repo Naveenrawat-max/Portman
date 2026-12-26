@@ -1,0 +1,2 @@
+<p class="font-medium text-white">{{ item.title }}</p>
+<p class="text-xs text-gray-400">{{ item.organization }} · {{ item.issue_date|date:"M Y" }}{% if item.expiration_date %} - {{ item.expiration_date|date:"M Y" }}{% endif %}</p>

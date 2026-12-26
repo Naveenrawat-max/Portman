@@ -1,0 +1,191 @@
+"""Owner-only profile builder views. Every view is login_required and scoped to request.user."""
+from django.contrib import messages
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.http import HttpResponseBadRequest
+from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.http import require_http_methods, require_POST
+
+from . import validators as rules
+from .forms_builder import ProfileEditForm
+from .models import Profile, Project, ProjectImage
+from .sections import BY_KEY, SECTIONS
+from .services import completeness, ordering
+from .services.images import process_image
+
+
+def _profile(request):
+    return request.user.profile
+
+
+def _owned(section, profile, pk):
+    return get_object_or_404(section.model, pk=pk, **section.filter_kwargs(profile))
+
+
+def _project_image(profile, pk):
+    return get_object_or_404(ProjectImage, pk=pk, project__profile=profile)
+
+
+def _delete_stored_file(field_file):
+    if field_file:
+        field_file.storage.delete(field_file.name)
+
+
+# --- Dashboard page ---------------------------------------------------------
+@login_required
+def dashboard(request):
+    profile = _profile(request)
+    return render(request, 'dashboard/index.html', {
+        'profile': profile,
+        'completeness': completeness.compute(profile),
+        'sections': [(s, s.items(profile)) for s in SECTIONS],
+        'max_images': rules.MAX_PROJECT_IMAGES,
+    })
+
+
+@login_required
+@require_POST
+def set_visibility(request):
+    value = request.POST.get('visibility')
+    if value not in dict(Profile.VISIBILITY_CHOICES):
+        return HttpResponseBadRequest('Invalid visibility.')
+    profile = _profile(request)
+    profile.visibility = value
+    profile.save(update_fields=['visibility'])
+    messages.success(request, 'Your profile is now open.' if value == 'open'
+                     else 'Your profile is now hidden.')
+    return redirect('dashboard')
+
+
+# --- Profile details --------------------------------------------------------
+@login_required
+@require_http_methods(['GET', 'POST'])
+def edit_profile(request):
+    profile = _profile(request)
+    old_picture = profile.profile_picture.name if profile.profile_picture else None
+    initial = {'full_name': request.user.get_full_name()}
+    form = ProfileEditForm(request.POST or None, request.FILES or None, instance=profile,
+                           profile=profile, initial=initial)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        _save_name(request.user, form.cleaned_data.get('full_name'))
+        if old_picture and profile.profile_picture.name != old_picture:
+            profile.profile_picture.storage.delete(old_picture)
+        messages.success(request, 'Profile updated.')
+        return redirect('dashboard')
+    return render(request, 'dashboard/profile_form.html', {'form': form, 'profile': profile})
+
+
+def _save_name(user, full_name):
+    if full_name is None:
+        return
+    first, _, last = full_name.strip().partition(' ')
+    user.first_name, user.last_name = first, last.strip()
+    user.save(update_fields=['first_name', 'last_name'])
+
+
+# --- Generic list sections ---------------------------------------------------
+def _form_page(request, section, form, title):
+    return render(request, 'dashboard/section_form.html',
+                  {'form': form, 'section': section, 'title': title, 'profile': _profile(request)})
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def section_add(request, key):
+    section, profile = BY_KEY[key], _profile(request)
+    form = section.form(request.POST or None, profile=profile)
+    if request.method == 'POST' and form.is_valid():
+        obj = form.save(commit=False)
+        setattr(obj, section.owner_field, profile)
+        siblings = section.model.objects.filter(**section.filter_kwargs(profile))
+        setattr(obj, section.order_field, ordering.next_position(siblings, section.order_field))
+        obj.save()
+        messages.success(request, f'Added {section.label}.')
+        return redirect('dashboard')
+    return _form_page(request, section, form, f'Add {section.label}')
+
+
+@login_required
+@require_http_methods(['GET', 'POST'])
+def section_edit(request, key, pk):
+    section, profile = BY_KEY[key], _profile(request)
+    obj = _owned(section, profile, pk)
+    form = section.form(request.POST or None, instance=obj, profile=profile)
+    if request.method == 'POST' and form.is_valid():
+        form.save()
+        messages.success(request, f'Updated {section.label}.')
+        return redirect('dashboard')
+    return _form_page(request, section, form, f'Edit {section.label}')
+
+
+@login_required
+@require_POST
+def section_delete(request, key, pk):
+    section = BY_KEY[key]
+    _owned(section, _profile(request), pk).delete()
+    messages.success(request, f'Removed {section.label}.')
+    return redirect('dashboard')
+
+
+@login_required
+@require_POST
+def section_move(request, key, pk):
+    section, profile = BY_KEY[key], _profile(request)
+    obj = _owned(section, profile, pk)
+    direction = request.POST.get('direction')
+    if direction not in ('up', 'down'):
+        return HttpResponseBadRequest('Invalid direction.')
+    siblings = section.model.objects.filter(**section.filter_kwargs(profile))
+    ordering.move(obj, siblings, direction, section.order_field)
+    return redirect('dashboard')
+
+
+# --- Project images -----------------------------------------------------------
+@login_required
+@require_POST
+def add_project_image(request):
+    profile = _profile(request)
+    project = get_object_or_404(Project, pk=_int_or_none(request.POST.get('project')), profile=profile)
+    upload = request.FILES.get('image') or request.FILES.get('gallery_image')
+    try:
+        if upload is None:
+            raise ValidationError('Choose an image to upload.')
+        rules.validate_image_count(project.images.count())
+        image = process_image(upload)
+    except ValidationError as exc:
+        messages.error(request, ' '.join(exc.messages))
+        return redirect('dashboard')
+    ProjectImage.objects.create(
+        project=project, image=image, caption=request.POST.get('caption', '')[:200],
+        position=ordering.next_position(project.images.all()))
+    messages.success(request, 'Image added.')
+    return redirect('dashboard')
+
+
+@login_required
+@require_POST
+def delete_project_image(request, pk):
+    image = _project_image(_profile(request), pk)
+    _delete_stored_file(image.image)
+    image.delete()
+    messages.success(request, 'Image removed.')
+    return redirect('dashboard')
+
+
+@login_required
+@require_POST
+def move_project_image(request, pk):
+    image = _project_image(_profile(request), pk)
+    direction = request.POST.get('direction')
+    if direction not in ('up', 'down'):
+        return HttpResponseBadRequest('Invalid direction.')
+    ordering.move(image, image.project.images.all(), direction)
+    return redirect('dashboard')
+
+
+def _int_or_none(value):
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return None

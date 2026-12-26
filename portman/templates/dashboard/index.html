@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard - Portman{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-10 pt-24 space-y-6">
+    {% include 'dashboard/_header.html' %}
+    {% include 'dashboard/_meter.html' %}
+    {% for section, items in sections %}
+        {% include 'dashboard/_section.html' %}
+    {% endfor %}
+    <div class="glass p-6 flex justify-between items-center">
+        <span class="text-gray-300 text-sm">Need to leave?</span>
+        <a href="{% url 'delete_account' %}" class="text-red-400 hover:text-red-300 text-sm">Delete account</a>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+<div class="glass p-6">
+    <div class="flex justify-between items-center mb-2">
+        <h2 class="text-lg font-semibold text-white">Profile completeness</h2>
+        <span class="text-cyan-400 font-bold">{{ completeness.percent }}%</span>
+    </div>
+    <div class="w-full bg-gray-700 rounded-full h-2.5" role="progressbar"
+         aria-valuenow="{{ completeness.percent }}" aria-valuemin="0" aria-valuemax="100">
+        <div class="bg-cyan-500 h-2.5 rounded-full" style="width: {{ completeness.percent }}%"></div>
+    </div>
+    {% if completeness.suggestions %}
+    <ul class="mt-4 space-y-1 text-sm">
+        {% for s in completeness.suggestions %}
+        <li><a href="{% url s.url_name %}" class="text-gray-300 hover:text-cyan-400">
+            <i class="fas fa-plus-circle text-cyan-400 mr-2"></i>{{ s.label }}</a></li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</div>
