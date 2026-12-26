@@ -1,7 +1,8 @@
 from django.db import models
 from django.contrib.auth.models import User
 
-from .validators import validate_username
+from .validators import (
+    validate_bio, validate_headline, validate_salary, validate_username, validate_years_experience)
 
 class Profile(models.Model):
     VISIBILITY_CHOICES = [('hidden', 'Hidden'), ('open', 'Open')]
@@ -14,17 +15,18 @@ class Profile(models.Model):
     email_verified = models.BooleanField(default=False)
     consent_at = models.DateTimeField(null=True, blank=True)
     visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default='hidden')
-    headline = models.CharField(max_length=120, blank=True)
-    years_experience = models.PositiveSmallIntegerField(null=True, blank=True)
+    headline = models.CharField(max_length=120, blank=True, validators=[validate_headline])
+    years_experience = models.PositiveSmallIntegerField(
+        null=True, blank=True, validators=[validate_years_experience])
     open_to_work = models.BooleanField(default=False)
     preferred_locations = models.CharField(max_length=255, blank=True)
     remote_preference = models.CharField(max_length=10, choices=REMOTE_CHOICES, default='any')
-    expected_salary = models.PositiveIntegerField(null=True, blank=True)
+    expected_salary = models.PositiveIntegerField(null=True, blank=True, validators=[validate_salary])
     salary_currency = models.CharField(max_length=3, default='USD')
     show_salary = models.BooleanField(default=False)
     phone_number = models.CharField(max_length=15, blank=True, null=True)
     location = models.CharField(max_length=100, blank=True, null=True)
-    bio = models.TextField(blank=True, help_text="Brief description about yourself")
+    bio = models.TextField(blank=True, help_text="Brief description about yourself", validators=[validate_bio])
     profile_picture = models.ImageField(upload_to="profiles/", blank=True, null=True)
     website = models.URLField(blank=True, null=True)
     linkedin = models.URLField(blank=True, null=True)
@@ -35,12 +37,23 @@ class Profile(models.Model):
 
 
 class WorkExperience(models.Model):
+    EMPLOYMENT_CHOICES = [
+        ('full_time', 'Full-time'), ('part_time', 'Part-time'), ('contract', 'Contract'),
+        ('internship', 'Internship'), ('freelance', 'Freelance')]
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="work_experiences")
     company_name = models.CharField(max_length=255)
     position = models.CharField(max_length=255)
     start_date = models.DateField()
     end_date = models.DateField(blank=True, null=True)
     description = models.TextField(blank=True)
+    employment_type = models.CharField(max_length=20, choices=EMPLOYMENT_CHOICES, default='full_time')
+    location = models.CharField(max_length=100, blank=True)
+    is_current = models.BooleanField(default=False)
+    # `position` is the job title here, so the display order lives in sort_order.
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['sort_order', 'pk']
 
     def __str__(self):
         return f"{self.position} at {self.company_name}"
@@ -58,6 +71,10 @@ class Skill(models.Model):
         ]
     )
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="skills")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return f"{self.name} ({self.level})"
@@ -70,6 +87,11 @@ class Education(models.Model):
     start_date = models.PositiveIntegerField()
     end_date = models.PositiveIntegerField()
     description = models.TextField(blank=True, null=True)
+    field_of_study = models.CharField(max_length=150, blank=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return f"{self.degree} at {self.school_name}"
@@ -82,6 +104,10 @@ class Certification(models.Model):
     expiration_date = models.DateField(blank=True, null=True)
     credential_url = models.URLField(blank=True)
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="certifications")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return f"{self.title} by {self.organization}"
@@ -96,9 +122,28 @@ class Project(models.Model):
     live_url= models.URLField(blank=True, null=True, help_text="Link to the live version of the project")
     repository_url = models.URLField(blank=True, null=True, help_text="Link to the project's source code")
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="projects")
+    role = models.CharField(max_length=150, blank=True)
+    featured = models.BooleanField(default=False)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return self.title
+
+
+class ProjectImage(models.Model):
+    project = models.ForeignKey(Project, on_delete=models.CASCADE, related_name="images")
+    image = models.ImageField(upload_to="projects/")
+    caption = models.CharField(max_length=200, blank=True)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
+
+    def __str__(self):
+        return f"Image for {self.project_id}"
 
 
 class Achievement(models.Model):
@@ -106,6 +151,10 @@ class Achievement(models.Model):
     description = models.TextField(blank=True)
     date = models.DateField()
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="achievements")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return self.title
@@ -117,6 +166,10 @@ class Publication(models.Model):
     description = models.TextField(blank=True, help_text="Brief description of the publication")
     publication_date = models.DateField()
     link = models.URLField(blank=True, null=True, help_text="Link to the publication (if available)")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return self.title
@@ -134,6 +187,23 @@ class ToolTechnology(models.Model):
         ]
     )
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="tools")
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
 
     def __str__(self):
         return f"{self.name} ({self.category})"
+
+
+class CustomLink(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="links")
+    label = models.CharField(max_length=50)
+    url = models.URLField()
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
+
+    def __str__(self):
+        return f"{self.label} ({self.url})"
