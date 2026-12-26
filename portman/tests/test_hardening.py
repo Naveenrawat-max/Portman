@@ -1,6 +1,8 @@
 """Fix-round tests for Tasks 2 and 3: image bombs, URL/year validation, queries, share page."""
 import datetime
 import io
+import shutil
+import tempfile
 from unittest import mock
 
 from django.contrib.auth.models import User
@@ -213,6 +215,9 @@ class CustomExpiryDstTests(SimpleTestCase):
 
 class BlurHardeningTests(TestCase):
     def setUp(self):
+        tmp = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, tmp, True)
+        self.enterContext(override_settings(MEDIA_ROOT=tmp))
         cache.clear()
         self.p = User.objects.create_user('jane-doe', 'j@example.com', PW).profile
 
@@ -226,7 +231,6 @@ class BlurHardeningTests(TestCase):
         for k in keys:
             self.assertNotIn(' ', k)
             self.assertNotIn('my', k)
-        self.p.profile_picture.delete()
 
     def test_unreadable_image_is_cached_as_failure(self):
         self.p.profile_picture.name = 'profiles/missing.png'
