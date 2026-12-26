@@ -7,10 +7,15 @@ from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_safe
 
 from .models import Profile
-from .services import blur, visibility
+from .services import blur, views_counter, visibility
 from .services.sections_public import job_preferences, portfolio_sections
 
 NOINDEX = 'noindex, nofollow'
+
+
+def _countable(request, viewer, profile, access):
+    is_owner = viewer.is_authenticated and viewer.pk == profile.user_id
+    return request.method == 'GET' and not access.preview and not is_owner
 
 
 def _load_profile(username):
@@ -48,6 +53,8 @@ def public_profile(request, username):
         if not access.noindex and profile.profile_picture:
             context['photo_abs'] = request.build_absolute_uri(profile.profile_picture.url)
         template = 'public/profile.html'
+        if _countable(request, viewer, profile, access):
+            views_counter.safe_record_view(profile, request)
     else:
         context['blurred_photo'] = blur.blurred_data_uri(profile)
         template = 'public/hidden.html'

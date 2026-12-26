@@ -10,7 +10,7 @@ from . import validators as rules
 from .forms_builder import ProfileEditForm
 from .models import Profile, Project, ProjectImage
 from .sections import BY_KEY, SECTIONS
-from .services import completeness, ordering
+from .services import completeness, ordering, views_counter
 from .services.images import process_image
 
 
@@ -40,6 +40,7 @@ def dashboard(request):
         'completeness': completeness.compute(profile),
         'sections': [(s, _items(s, profile)) for s in SECTIONS],
         'max_images': rules.MAX_PROJECT_IMAGES,
+        'views': views_counter.summary(profile),
     })
 
 

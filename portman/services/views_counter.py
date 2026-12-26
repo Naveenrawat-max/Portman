@@ -1,0 +1,91 @@
+"""Anonymous profile view counting.
+
+A visitor is a salted hash of (day, IP, user agent). The hash rows exist only to
+stop double counting within a day and are purged after 24 hours; the totals live
+in DailyViewCount. Raw IPs are never stored.
+"""
+import datetime
+import hashlib
+import hmac
+import logging
+import re
+
+from django.conf import settings
+from django.db import IntegrityError, transaction
+from django.db.models import F, Sum
+from django.utils import timezone
+
+from portman.models import DailyViewCount, ProfileView
+
+from . import ratelimit
+
+logger = logging.getLogger(__name__)
+
+BOT_RE = re.compile(
+    r'bot|crawl|spider|slack|facebookexternalhit|preview|fetch|curl|wget|python|httpclient|'
+    r'monitor|headless|scrape|embedly|whatsapp|telegram|discord|twitter|linkedin|pinterest',
+    re.IGNORECASE)
+HASH_TTL = datetime.timedelta(hours=24)
+
+
+def is_bot(user_agent):
+    return not user_agent or bool(BOT_RE.search(user_agent))
+
+
+def _salt():
+    return hashlib.sha256(f'portman-views:{settings.SECRET_KEY}'.encode()).digest()
+
+
+def visitor_hash(ip, user_agent, day):
+    message = f'{day.isoformat()}|{ip}|{user_agent}'.encode()
+    return hmac.new(_salt(), message, hashlib.sha256).hexdigest()
+
+
+def record_view(profile, request, today=None):
+    """Count this request if it is a new human visitor today. Returns True when counted."""
+    if request.method != 'GET':
+        return False
+    agent = request.META.get('HTTP_USER_AGENT', '')
+    if is_bot(agent):
+        return False
+    today = today or timezone.localdate()
+    digest = visitor_hash(ratelimit.client_ip(request), agent, today)
+    try:
+        with transaction.atomic():
+            ProfileView.objects.create(profile=profile, day=today, visitor_hash=digest)
+            _increment(profile, today)
+    except IntegrityError:
+        return False
+    return True
+
+
+def _increment(profile, day):
+    updated = DailyViewCount.objects.filter(profile=profile, day=day).update(count=F('count') + 1)
+    if not updated:
+        DailyViewCount.objects.create(profile=profile, day=day, count=1)
+
+
+def safe_record_view(profile, request):
+    """Never let counting break the page."""
+    try:
+        return record_view(profile, request)
+    except Exception:
+        logger.exception('View counting failed for profile %s', profile.pk)
+        return False
+
+
+def purge_old_hashes(now=None):
+    cutoff = (now or timezone.now()) - HASH_TTL
+    deleted, _ = ProfileView.objects.filter(created_at__lt=cutoff).delete()
+    return deleted
+
+
+def summary(profile, today=None):
+    """Views in the last 7 days and 30 days, today included."""
+    today = today or timezone.localdate()
+    rows = DailyViewCount.objects.filter(profile=profile)
+
+    def total(days):
+        start = today - datetime.timedelta(days=days - 1)
+        return rows.filter(day__gte=start, day__lte=today).aggregate(t=Sum('count'))['t'] or 0
+    return {'week': total(7), 'month': total(30)}
