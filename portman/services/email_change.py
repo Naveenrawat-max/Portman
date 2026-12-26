@@ -3,7 +3,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.utils.crypto import constant_time_compare, salted_hmac
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -64,12 +64,16 @@ def send_change_email(user, new_email):
 def apply_change(token):
     """Re-validate the token and switch the email in one transaction. Returns the user."""
     User = get_user_model()
-    with transaction.atomic():
-        uid = _peek_uid(token)
-        User.objects.select_for_update().filter(pk=uid).first()   # serialise concurrent confirmations
-        user, new = read_token(token)
-        user.email = new
-        user.save(update_fields=['email'])
+    try:
+        with transaction.atomic():
+            uid = _peek_uid(token)
+            User.objects.select_for_update().filter(pk=uid).first()   # serialise concurrent confirmations
+            user, new = read_token(token)
+            user.email = new
+            user.save(update_fields=['email'])
+    except IntegrityError:
+        # Two people confirmed the same address at once: the unique index let only one through.
+        raise VerificationError('taken')
     return user
 
 

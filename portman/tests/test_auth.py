@@ -254,12 +254,37 @@ class LoginTests(AuthTestCase):
             self.client.logout()
             cache.clear()
 
-    def test_email_login_prefers_verified_active_among_duplicates(self):
-        self.make_user('old-dupe', 'dup@example.com', active=False, verified=False)
-        good = self.make_user('good', 'dup@example.com')
-        resp = self.client.post(reverse('login'), {'username': 'dup@example.com', 'password': PASSWORD})
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(int(self.client.session['_auth_user_id']), good.pk)
+    def test_database_refuses_duplicate_emails_ignoring_case(self):
+        from django.db import IntegrityError, transaction
+        self.make_user('first', 'dup@example.com')
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            User.objects.create_user('second', 'DUP@Example.com', PASSWORD)
+
+    def test_many_users_may_have_no_email(self):
+        User.objects.create_user('no-mail-1', '', PASSWORD)
+        User.objects.create_user('no-mail-2', '', PASSWORD)
+
+    def test_signup_race_on_email_gives_form_error_not_500(self):
+        self.make_user('first', 'jane@example.com')
+        with mock.patch('portman.forms.email_in_use', return_value=False):
+            resp = self.client.post(reverse('register'), signup_data(username='second'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, 'already registered')
+        self.assertFalse(User.objects.filter(username='second').exists())
+
+    def test_email_change_race_on_email_is_taken_not_500(self):
+        from portman.services import email_change
+        from portman.services.verification import VerificationError
+        owner = self.make_user('owner', 'owner@example.com')
+        mover = self.make_user('mover', 'mover@example.com')
+        token = email_change.make_token(mover, 'owner@example.com')
+        with mock.patch.object(email_change, 'read_token', return_value=(mover, 'owner@example.com')):
+            with self.assertRaises(VerificationError) as ctx:
+                email_change.apply_change(token)
+        self.assertEqual(ctx.exception.code, 'taken')
+        mover.refresh_from_db()
+        self.assertEqual(mover.email, 'mover@example.com')
+        self.assertEqual(owner.email, 'owner@example.com')
 
     def test_logout_requires_post(self):
         user = self.make_user()
