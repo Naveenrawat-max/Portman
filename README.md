@@ -57,6 +57,7 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 | `TRUSTED_PROXY_COUNT` | `1` if `BEHIND_PROXY` else `0` | Proxies in front of the app, for the client IP used by rate limits and view counts. |
 | `DB_SSL_REQUIRE` | `True` | Require SSL for non-SQLite databases. Set `False` for a local Postgres without SSL. |
 | `CONTACT_EMAIL` | empty | Address shown on the privacy and terms pages for data requests. |
+| `KEEPALIVE_SELF` | `True` | On Render, the web process keeps itself and the database awake. |
 | `CRON_TOKEN` | empty (off) | Secret for `/tasks/keepalive`, at least 20 characters. See "Staying awake on free plans". |
 | `SECURE_HSTS_SECONDS` | `31536000` (production) | Lower while first rolling out HTTPS. |
 | `EMAIL_HOST` | empty (console backend) | Set to enable SMTP. |
@@ -143,19 +144,24 @@ pauses after about a week without database activity. Two tiny URLs deal with bot
 - `/tasks/keepalive` reads one row from the database and runs the cleanups above. It answers 404
   without the token and 503 if the database or a cleanup fails.
 
-Set it up once:
+**On Render this happens by itself.** While the web service runs, one worker requests its own public
+`/healthz` every 5 minutes and does the database task every 8 hours. Nothing to set up; switch it off
+with `KEEPALIVE_SELF=false`. It does not run in tests or local development. The Render log shows
+`Keep-alive timer started` after a deploy. The ping uses no Supabase egress; the database task uses about
+1 MB a month.
 
-1. Make a token with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and set it as
-   `CRON_TOKEN` in the Render environment.
-2. At [cron-job.org](https://cron-job.org) create job A: `GET https://YOUR-APP/healthz` every 10 minutes.
-3. Create job B: `https://YOUR-APP/tasks/keepalive` every 8 hours, with the request header
-   `Authorization: Bearer YOUR_CRON_TOKEN`. Never put the token in the URL.
-4. Turn on failure emails for both jobs.
+**It cannot wake a sleeping service.** If Render restarts or suspends the service and it does not come
+back up, or it falls asleep anyway, nothing inside it runs until somebody visits.
 
-Backup (optional): the `keepalive` GitHub workflow runs `scripts/keepalive.py` every 6 hours. In the
-repository settings add the variable `SITE_URL` and the secret `CRON_TOKEN`.
+Optional outside timers, if that matters:
 
-Keep these jobs pointed at those two URLs only. Pinging a page, image or file makes the server read
+- [cron-job.org](https://cron-job.org): `GET https://YOUR-APP/healthz` every 5 minutes. For the database
+  task also set `CRON_TOKEN` (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and call
+  `https://YOUR-APP/tasks/keepalive` with the header `Authorization: Bearer YOUR_CRON_TOKEN`.
+- The `keepalive` GitHub workflow runs `scripts/keepalive.py` every 6 hours once the repository variable
+  `SITE_URL` (and secret `CRON_TOKEN`) are set.
+
+Keep any outside job pointed at those two URLs only. Pinging a page, image or file makes the server read
 from Supabase every time and can use up the free egress quota.
 
 Limits to know:

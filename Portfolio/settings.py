@@ -290,6 +290,10 @@ LOGGING = {
     },
 }
 
+# ---------------------   STAYING AWAKE  ----------------
+# On Render only: the web process pings itself and the database (portman/self_keepalive.py).
+KEEPALIVE_SELF = config('KEEPALIVE_SELF', default=True, cast=bool)
+
 # ---------------------   LINK PREVIEWS  ----------------
 # Fetching linked pages' public metadata happens in a small background pool after a save (and in the
 # `refresh_link_previews` command), never during a page view. Off in tests: they opt in explicitly.
