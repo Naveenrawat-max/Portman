@@ -2,6 +2,7 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.http import HttpResponseBadRequest
 from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
@@ -54,15 +55,18 @@ def set_visibility(request):
     value = request.POST.get('visibility')
     if value not in dict(Profile.VISIBILITY_CHOICES):
         return HttpResponseBadRequest('Invalid visibility.')
-    profile = _profile(request)
-    if value == 'open' and profile.locked_by_admin:
-        messages.error(request, 'This profile was hidden after a review and cannot be opened. '
-                       'Contact support to have it reviewed.')
-        return redirect('dashboard')
-    profile.visibility = value
-    if value == 'open' and profile.first_published_at is None:
-        profile.first_published_at = timezone.now()
-    profile.save(update_fields=['visibility', 'first_published_at'])
+    with transaction.atomic():
+        # Lock the row and read it fresh: an admin lock that landed after this request
+        # loaded its copy must still win.
+        profile = Profile.objects.select_for_update().get(pk=_profile(request).pk)
+        if value == 'open' and profile.locked_by_admin:
+            messages.error(request, 'This profile was hidden after a review and cannot be opened. '
+                           'Contact support to have it reviewed.')
+            return redirect('dashboard')
+        profile.visibility = value
+        if value == 'open' and profile.first_published_at is None:
+            profile.first_published_at = timezone.now()
+        profile.save(update_fields=['visibility', 'first_published_at'])
     messages.success(request, 'Your profile is now open.' if value == 'open'
                      else 'Your profile is now hidden.')
     return redirect('dashboard')
@@ -78,10 +82,17 @@ def edit_profile(request):
     form = ProfileEditForm(request.POST or None, request.FILES or None, instance=profile,
                            profile=profile, initial=initial)
     if request.method == 'POST' and form.is_valid():
-        form.save()
-        _save_name(request.user, form.cleaned_data.get('full_name'))
-        if old_picture and profile.profile_picture.name != old_picture:
-            profile.profile_picture.storage.delete(old_picture)
+        with transaction.atomic():
+            # Write only the columns on the form, under a row lock. A plain form.save() would
+            # write every column from the copy loaded at the start of the request and undo an
+            # admin lock, suspension or username change made in the meantime.
+            Profile.objects.select_for_update().get(pk=profile.pk)
+            obj = form.save(commit=False)
+            obj.save(update_fields=[f for f in form._meta.fields if f != 'full_name'])
+            _save_name(request.user, form.cleaned_data.get('full_name'))
+            if old_picture and profile.profile_picture.name != old_picture:
+                storage = profile.profile_picture.storage
+                transaction.on_commit(lambda: storage.delete(old_picture))
         messages.success(request, 'Profile updated.')
         return redirect('dashboard')
     return render(request, 'dashboard/profile_form.html', {'form': form, 'profile': profile})

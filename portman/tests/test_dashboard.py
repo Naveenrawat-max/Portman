@@ -333,10 +333,23 @@ class ProfileEditTests(BuilderBase):
         first = p.profile_picture.path
         from PIL import Image
         self.assertFalse(Image.open(first).getexif().get_ifd(0x8825))
-        self.client.post(reverse('edit_profile'), {**self.data(), 'profile_picture': photo()})
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('edit_profile'), {**self.data(), 'profile_picture': photo()})
         p.refresh_from_db()
         self.assertNotEqual(p.profile_picture.path, first)
         self.assertFalse(os.path.exists(first))
+
+    def test_old_photo_survives_until_commit(self):
+        import os
+        def photo(): return SimpleUploadedFile('me.jpg', make_image(), 'image/jpeg')
+        self.client.post(reverse('edit_profile'), {**self.data(), 'profile_picture': photo()})
+        p = self.user.profile
+        p.refresh_from_db()
+        first = p.profile_picture.path
+        with self.captureOnCommitCallbacks(execute=False) as callbacks:
+            self.client.post(reverse('edit_profile'), {**self.data(), 'profile_picture': photo()})
+        self.assertTrue(os.path.exists(first))   # not deleted until the transaction commits
+        self.assertTrue(callbacks)
 
     def test_gif_photo_rejected(self):
         gif = SimpleUploadedFile('a.gif', make_image('GIF', mode='P'), 'image/gif')
