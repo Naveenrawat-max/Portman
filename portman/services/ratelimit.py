@@ -35,7 +35,15 @@ def hit(request, key_prefix, limit=DEFAULT_LIMIT, window=DEFAULT_WINDOW):
         logger.info('Unusable client IP %r; using the shared bucket', ip)
         ip = UNKNOWN_IP
         limit = max(limit, UNKNOWN_LIMIT)
-    cache_key = f'rl_{key_prefix}_{ip}'
+    return _count(f'rl_{key_prefix}_{ip}', limit, window, f'{ip} on {key_prefix}')
+
+
+def hit_user(user_id, key_prefix, limit, window):
+    """Like hit() but counted per signed-in user instead of per IP."""
+    return _count(f'rlu_{key_prefix}_{user_id}', limit, window, f'user {user_id} on {key_prefix}')
+
+
+def _count(cache_key, limit, window, who):
     # add() is atomic: it only sets the key if absent. incr() can still lose a
     # race with expiry, in which case we start a fresh window.
     if cache.add(cache_key, 1, window):
@@ -46,6 +54,6 @@ def hit(request, key_prefix, limit=DEFAULT_LIMIT, window=DEFAULT_WINDOW):
         cache.add(cache_key, 1, window)
         return True
     if attempts > limit:
-        logger.warning('Rate limit exceeded for %s on %s', ip, key_prefix)
+        logger.warning('Rate limit exceeded for %s', who)
         return False
     return True

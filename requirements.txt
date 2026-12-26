@@ -24,11 +24,13 @@ packaging==25.0
 pillow==11.0.0
 psycopg2-binary==2.9.10
 Pygments==2.18.0
+pypdf==7.4.2
 python-dateutil==2.9.0.post0
 python-decouple==3.8
 python-slugify==8.0.4
 PyYAML==6.0.2
 rcssmin==1.1.2
+reportlab==5.2.0
 requests==2.32.3
 rich==13.9.4
 rjsmin==1.2.2
@@ -42,3 +44,4 @@ tzdata==2024.2
 urllib3==2.2.3
 webencodings==0.5.1
 whitenoise==6.9.0
+xhtml2pdf==0.2.29

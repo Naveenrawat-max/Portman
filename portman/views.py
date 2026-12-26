@@ -36,9 +36,3 @@ def edit_contact_info(request):
     profile.save()
     messages.success(request, 'Contact information updated successfully!')
     return redirect('dashboard')
-
-# --- PDF Export ---
-@login_required
-def export_resume_pdf(request):
-    # This is handled client-side with html2pdf.js
-    return redirect('dashboard')

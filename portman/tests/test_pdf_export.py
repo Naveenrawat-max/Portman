@@ -1,0 +1,215 @@
+import datetime
+import io
+import os
+import tempfile
+
+from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from pypdf import PdfReader
+
+from portman import models as m
+from portman.services import pdf
+
+PW = 'pw-Str0ng!x'
+D = datetime.date
+
+
+def text_of(response_or_bytes):
+    data = getattr(response_or_bytes, 'content', response_or_bytes)
+    return '\n'.join(p.extract_text() for p in PdfReader(io.BytesIO(data)).pages)
+
+
+class PdfBase(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user('jane-doe', 'secret.jane@example.com', PW,
+                                             first_name='Jane', last_name='Doe')
+        self.p = self.user.profile
+        self.p.headline = 'Backend engineer'
+        self.p.bio = 'I build reliable services.'
+        self.p.phone_number = '+15550001111'
+        self.p.location = 'Berlin'
+        self.p.save()
+        self.job = m.WorkExperience.objects.create(
+            profile=self.p, company_name='Acme Corp', position='Developer',
+            start_date=D(2020, 1, 1), end_date=D(2021, 1, 1), description='Built APIs')
+        self.job2 = m.WorkExperience.objects.create(
+            profile=self.p, company_name='Globex Inc', position='Lead', start_date=D(2021, 2, 1),
+            is_current=True)
+        self.proj = m.Project.objects.create(
+            profile=self.p, title='Rocket Tracker', description='Tracks rockets', tools_used='Django',
+            start_date=D(2022, 1, 1))
+        self.edu = m.Education.objects.create(
+            user_profile=self.p, school_name='MIT', degree='BSc', start_date=2012, end_date=2016)
+        self.skill = m.Skill.objects.create(profile=self.p, name='Python', level='Expert')
+        self.tool = m.ToolTechnology.objects.create(profile=self.p, name='Docker', category='Other')
+        self.link = m.CustomLink.objects.create(profile=self.p, label='Blog', url='https://blog.example.com')
+        self.cert = m.Certification.objects.create(
+            profile=self.p, title='AWS Architect', organization='Amazon', issue_date=D(2021, 1, 1))
+        self.other = User.objects.create_user('other-guy', 'o@example.com', PW)
+        self.foreign = m.WorkExperience.objects.create(
+            profile=self.other.profile, company_name='Foreign Ltd', position='Spy', start_date=D(2019, 1, 1))
+        self.client.force_login(self.user)
+        self.url = reverse('export_pdf')
+
+    def post(self, data=None):
+        base = {'template': 'classic', 'page_size': 'a4'}
+        base.update(data or {})
+        return self.client.post(self.url, base)
+
+
+class ExportViewTests(PdfBase):
+    def test_requires_login(self):
+        self.client.logout()
+        self.assertEqual(self.client.get(self.url).status_code, 302)
+        self.assertEqual(self.client.post(self.url, {}).status_code, 302)
+
+    def test_get_shows_page_with_own_entries_only(self):
+        r = self.client.get(self.url)
+        self.assertEqual(r.status_code, 200)
+        self.assertContains(r, 'Acme Corp')
+        self.assertNotContains(r, 'Foreign Ltd')
+        self.assertContains(r, 'name="include_email"')
+        self.assertNotContains(r, 'name="include_email" checked')
+
+    def test_each_template_returns_pdf_with_text(self):
+        for tpl in ('classic', 'modern', 'compact'):
+            for size in ('a4', 'letter'):
+                with self.subTest(tpl=tpl, size=size):
+                    r = self.post({'template': tpl, 'page_size': size, 'sections': ['summary', 'work_experience',
+                                   'project', 'education', 'skill', 'technology', 'link']})
+                    self.assertEqual(r.status_code, 200)
+                    self.assertEqual(r['Content-Type'], 'application/pdf')
+                    self.assertIn('attachment', r['Content-Disposition'])
+                    self.assertTrue(r.content.startswith(b'%PDF'))
+                    t = text_of(r)
+                    for needle in ('Jane Doe', 'Acme Corp', 'Rocket Tracker', 'MIT', 'Python', 'Docker'):
+                        self.assertIn(needle, t)
+
+    def test_page_size(self):
+        a4 = PdfReader(io.BytesIO(self.post({'page_size': 'a4', 'sections': ['skill']}).content)).pages[0]
+        us = PdfReader(io.BytesIO(self.post({'page_size': 'letter', 'sections': ['skill']}).content)).pages[0]
+        self.assertAlmostEqual(float(a4.mediabox.width), 595, delta=2)
+        self.assertAlmostEqual(float(us.mediabox.width), 612, delta=2)
+
+    def test_unticked_sections_excluded(self):
+        t = text_of(self.post({'sections': ['skill']}))
+        self.assertIn('Python', t)
+        self.assertNotIn('Acme Corp', t)
+        self.assertNotIn('Rocket Tracker', t)
+        self.assertNotIn('MIT', t)
+
+    def test_entry_selection(self):
+        t = text_of(self.post({'sections': ['work_experience'], 'listed': ['work_experience'],
+                               'entry_work_experience': [str(self.job.pk)]}))
+        self.assertIn('Acme Corp', t)
+        self.assertNotIn('Globex Inc', t)
+
+    def test_all_entries_unticked_drops_section(self):
+        t = text_of(self.post({'sections': ['work_experience', 'skill'], 'listed': ['work_experience']}))
+        self.assertNotIn('Acme Corp', t)
+        self.assertNotIn('Work experience', t)
+        self.assertIn('Python', t)
+
+    def test_foreign_entry_ids_ignored(self):
+        t = text_of(self.post({'sections': ['work_experience'], 'listed': ['work_experience'],
+                               'entry_work_experience': [str(self.foreign.pk), str(self.job.pk)]}))
+        self.assertNotIn('Foreign Ltd', t)
+        self.assertIn('Acme Corp', t)
+
+    def test_email_and_phone_off_by_default(self):
+        for tpl in ('classic', 'modern', 'compact'):
+            t = text_of(self.post({'template': tpl, 'sections': ['skill']}))
+            self.assertNotIn('secret.jane@example.com', t)
+            self.assertNotIn('+15550001111', t)
+
+    def test_email_and_phone_when_toggled(self):
+        for tpl in ('classic', 'modern', 'compact'):
+            t = text_of(self.post({'template': tpl, 'include_email': 'on', 'include_phone': 'on',
+                                   'sections': ['skill']}))
+            self.assertIn('secret.jane@example.com', t)
+            self.assertIn('+15550001111', t)
+        t = text_of(self.post({'include_email': 'on', 'sections': ['skill']}))
+        self.assertNotIn('+15550001111', t)
+
+    def test_footer_has_profile_url(self):
+        with override_settings(SITE_URL='https://portman.example'):
+            t = text_of(self.post({'sections': ['skill']}))
+        self.assertIn('https://portman.example/jane-doe/', t)
+
+    def test_html_is_escaped(self):
+        self.p.bio = '<b>bold</b> & <script>alert(1)</script>'
+        self.p.save()
+        t = text_of(self.post({'sections': ['summary']}))
+        self.assertIn('<script>alert(1)</script>', t)  # shown literally, not interpreted
+        self.assertIn('<b>bold</b>', t)
+
+    def test_invalid_options_rejected(self):
+        self.assertEqual(self.post({'template': 'evil'}).status_code, 400)
+        self.assertEqual(self.post({'page_size': 'tabloid'}).status_code, 400)
+        self.assertEqual(self.post({'sections': ['nope']}).status_code, 400)
+
+    def test_rate_limited_per_user(self):
+        for _ in range(30):
+            self.assertEqual(self.post({'sections': ['skill']}).status_code, 200)
+        self.assertEqual(self.post({'sections': ['skill']}).status_code, 429)
+        self.client.force_login(self.other)
+        self.assertEqual(self.post({'sections': ['skill']}).status_code, 200)
+
+    def test_empty_profile_still_works(self):
+        self.client.force_login(self.other)
+        r = self.post({'sections': ['work_experience']})
+        self.assertEqual(r.status_code, 200)
+
+    def test_old_route_removed(self):
+        from django.urls import NoReverseMatch
+        with self.assertRaises(NoReverseMatch):
+            reverse('export_resume_pdf')
+
+    def test_dashboard_links_to_export(self):
+        self.assertContains(self.client.get(reverse('dashboard')), self.url)
+
+
+class LinkCallbackTests(SimpleTestCase):
+    def test_allows_only_media_and_static_roots(self):
+        with tempfile.TemporaryDirectory() as media, tempfile.TemporaryDirectory() as static:
+            open(os.path.join(media, 'a.png'), 'wb').close()
+            with override_settings(MEDIA_ROOT=media, STATIC_ROOT=static, MEDIA_URL='/media/'):
+                self.assertEqual(pdf.link_callback('/media/a.png', ''), os.path.join(media, 'a.png'))
+                for bad in ('/etc/passwd', 'file:///etc/passwd', 'http://169.254.169.254/x',
+                            'https://evil.example/x.png', '/media/../../etc/passwd',
+                            '/media/missing.png', '//evil.example/x'):
+                    self.assertIsNone(pdf.link_callback(bad, ''), bad)
+
+    def test_symlink_escape_refused(self):
+        with tempfile.TemporaryDirectory() as media, tempfile.TemporaryDirectory() as outside:
+            secret = os.path.join(outside, 's.png')
+            open(secret, 'wb').close()
+            os.symlink(secret, os.path.join(media, 'l.png'))
+            with override_settings(MEDIA_ROOT=media, STATIC_ROOT=media, MEDIA_URL='/media/'):
+                self.assertIsNone(pdf.link_callback('/media/l.png', ''))
+
+
+class LayoutTests(PdfBase):
+    def test_modern_sidebar_holds_contact(self):
+        t = text_of(self.post({'template': 'modern', 'include_email': 'on', 'sections': ['skill']}))
+        self.assertIn('Contact', t)
+        self.assertIn('secret.jane@example.com', t)
+
+    def test_multi_page_has_footer_on_each_page(self):
+        for i in range(80):
+            m.WorkExperience.objects.create(profile=self.p, company_name=f'Company{i}', position='Dev',
+                                            start_date=D(2020, 1, 1), description='word ' * 40)
+        r = self.post({'sections': ['work_experience']})
+        pages = PdfReader(io.BytesIO(r.content)).pages
+        self.assertGreater(len(pages), 1)
+        for page in pages:
+            self.assertIn('/jane-doe/', page.extract_text())
+
+    def test_classic_has_no_table_or_image(self):
+        from django.template.loader import get_template
+        src = open(get_template('pdf/classic.html').origin.name).read()
+        self.assertNotIn('<table', src)
+        self.assertNotIn('<img', src)
