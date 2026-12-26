@@ -51,9 +51,10 @@ def send_verification_email(user):
 
 
 def mark_verified(user):
-    user.is_active = True
-    user.save(update_fields=['is_active'])
     profile = user.profile
+    if not profile.suspended:   # a suspension by an admin must survive verification
+        user.is_active = True
+        user.save(update_fields=['is_active'])
     profile.email_verified = True
     profile.verified_at = profile.verified_at or timezone.now()
     profile.save(update_fields=['email_verified', 'verified_at'])

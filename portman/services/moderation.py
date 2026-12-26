@@ -15,10 +15,15 @@ def unlock_profile(profile):
 def suspend_user(user):
     user.is_active = False
     user.save(update_fields=['is_active'])
+    Profile.objects.filter(user=user).update(suspended=True)
+    user.profile.suspended = True   # keep a cached profile in step
 
 
 def unsuspend_user(user):
-    """Reactivate, but never activate an account that has not verified its email."""
+    """Lift the suspension. Activates only a verified account; an unverified one still has to
+    verify its email first. Returns True when the account is now active."""
+    Profile.objects.filter(user=user).update(suspended=False)
+    user.profile.suspended = False
     if not user.profile.email_verified:
         return False
     user.is_active = True

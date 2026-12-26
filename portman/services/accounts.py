@@ -28,7 +28,7 @@ def email_in_use(email):
 
 
 def is_unverified(user):
-    return (not user.is_active) and not user.profile.email_verified
+    return (not user.is_active) and not user.profile.email_verified and not user.profile.suspended
 
 
 @transaction.atomic

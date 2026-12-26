@@ -35,6 +35,7 @@ class Profile(models.Model):
     github = models.URLField(blank=True, null=True)
     # Set by an admin: the owner cannot reopen the profile until it is cleared.
     locked_by_admin = models.BooleanField(default=False)
+    suspended = models.BooleanField(default=False)   # admin suspension; verification never undoes it
     username_changed_at = models.DateTimeField(null=True, blank=True)
     verified_at = models.DateTimeField(null=True, blank=True)
     first_published_at = models.DateTimeField(null=True, blank=True)
