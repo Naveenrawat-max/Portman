@@ -1,5 +1,7 @@
 from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import User
 from .models import (
     Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
@@ -44,8 +46,24 @@ class ProjectInline(admin.StackedInline):
     extra = 1  # Display 1 extra row for adding new projects
     verbose_name_plural = "Projects"  # Plural name for the inline
 
+class UniqueEmailUserChangeForm(UserChangeForm):
+    """The database refuses duplicate emails; say so in the form instead of a 500."""
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email', '')
+        if email and User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError('Another account already uses this email address.')
+        return email
+
+
 class CustomUserAdmin(UserAdmin):  # Extend UserAdmin properly
+    form = UniqueEmailUserChangeForm
     inlines = (ProfileInline,)
+
+    def get_inlines(self, request, obj):
+        # A profile is created automatically with the user; the inline on the add page would
+        # try to insert a second one.
+        return self.inlines if obj else ()
     list_display = UserAdmin.list_display + ('email', 'first_name', 'last_name')  # Example customization
     list_filter = UserAdmin.list_filter + ('is_staff', 'is_superuser')  # Example customization
     search_fields = UserAdmin.search_fields + ('email',)
