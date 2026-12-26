@@ -1,45 +1,26 @@
+from django.http import Http404
 from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth import login, logout, get_user_model, authenticate
 from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.contrib.auth.forms import AuthenticationForm
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
-from django.core.cache import cache
 import logging
-from ipaddress import ip_address
 from PIL import Image
 
 from .models import (
     Achievement, Certification, Education, Profile, Publication, WorkExperience, Skill, Project, ToolTechnology
 )
 from .forms import (
-    EducatonForm, ProfileForm, UserRegistrationForm, WorkExperienceForm, SkillForm, CertificationForm,
+    EducatonForm, ProfileForm, WorkExperienceForm, SkillForm, CertificationForm,
     ProjectForm, AchievementForm, PublicationForm, ToolTechnologyForm
 )
 
 logger = logging.getLogger(__name__)
 
-# --- Security: Rate Limiting ---
-def rate_limit(request, key_prefix, limit=5, timeout=300):
-    ip = request.META.get('REMOTE_ADDR')
-    try:
-        ip_address(ip)
-    except ValueError:
-        logger.warning(f"Invalid IP address: {ip}")
-        return False
-    cache_key = f'{key_prefix}_{ip}'
-    attempts = cache.get(cache_key, 0)
-    if attempts >= limit:
-        logger.warning(f"Rate limit exceeded for {ip}")
-        return False
-    cache.set(cache_key, attempts + 1, timeout)
-    return True
-
 # --- Helpers ---
 def get_user_profile(user):
-    profile, _ = Profile.objects.get_or_create(user=user)
-    return profile
+    # The post_save signal guarantees a profile; this is a safe accessor.
+    return user.profile
 
 def get_profile_picture(user):
     # If you use Django's media storage, adjust this as needed
@@ -49,70 +30,16 @@ def get_profile_picture(user):
 
 # --- Public Pages ---
 def home(request):
-    profiles = Profile.objects.select_related('user').filter(user__is_staff=False, user__is_superuser=False)
+    profiles = Profile.objects.select_related('user').filter(
+        user__is_staff=False, user__is_superuser=False, user__is_active=True, visibility='open')
     return render(request, 'index.html', {'profiles': profiles})
 
 def user_details(request, user_id):
-    profile = get_object_or_404(Profile, pk=user_id)
-    return render(request, 'dashboard.html', {'profile': profile})
-
-# --- Authentication ---
-User = get_user_model()
-
-def custom_login(request):
-    if request.user.is_authenticated:
-        return redirect('dashboard')
-    if request.method == 'POST':
-        form = AuthenticationForm(request, data=request.POST)
-        if form.is_valid():
-            username = form.cleaned_data.get('username')
-            password = form.cleaned_data.get('password')
-            user = authenticate(request, username=username, password=password)
-            if user is not None:
-                login(request, user)
-                messages.success(request, "Login successful!")
-                return redirect('dashboard')
-            else:
-                messages.error(request, "Invalid login credentials.")
-    else:
-        form = AuthenticationForm()
-    return render(request, 'login.html', {'form': form})
-
-def logout_view(request):
-    logout(request)
-    messages.success(request, "You have been logged out.")
-    return redirect('login')
-
-def forget_password(request):
-    return render(request, 'forget_pass.html')
-
-# --- Registration ---
-@csrf_protect
-def register(request):
-    if request.method == 'POST':
-        form = UserRegistrationForm(request.POST)
-        if form.is_valid():
-            username = form.cleaned_data['username']
-            email = form.cleaned_data['email']
-            password = form.cleaned_data['password1']
-            if User.objects.filter(username=username).exists():
-                messages.error(request, "Username already exists.")
-                return redirect('register')
-            user = User.objects.create_user(
-                username=username,
-                email=email,
-                password=password
-            )
-            Profile.objects.get_or_create(user=user)
-            login(request, user)
-            messages.success(request, "Account created successfully. Complete your profile.")
-            return redirect('edit_profile')
-        else:
-            messages.error(request, "Invalid form data.")
-            return redirect('register')
-    else:
-        form = UserRegistrationForm()
-    return render(request, 'registration/register.html', {'form': form})
+    profile = get_object_or_404(Profile, pk=user_id, user__is_active=True)
+    is_owner = request.user.is_authenticated and request.user.pk == profile.user_id
+    if profile.visibility != 'open' and not is_owner:
+        raise Http404
+    return render(request, 'dashboard.html', {'profile': profile, 'public': not is_owner})
 
 # --- Dashboard ---
 @login_required
@@ -181,12 +108,8 @@ def edit_profile(request):
 @require_http_methods(["POST"])
 def edit_contact_info(request):
     profile = get_user_profile(request.user)
-    email = request.POST.get('email')
     phone_number = request.POST.get('phone_number')
     location = request.POST.get('location')
-    if email:
-        request.user.email = email
-        request.user.save()
     if phone_number:
         profile.phone_number = phone_number
     if location:
@@ -204,7 +127,7 @@ def add_education(request):
     form = EducatonForm(request.POST)
     if form.is_valid():
         edu = form.save(commit=False)
-        edu.profile = profile
+        edu.user_profile = profile
         edu.save()
         messages.success(request, "Education added successfully!")
     else:

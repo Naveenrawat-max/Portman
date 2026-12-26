@@ -278,12 +278,14 @@
 
                     <!-- Contact Info Display -->
                     <div class="glass-card p-6 mt-4">
+                        {% if not public %}
                         <p class="mb-2 flex items-center">
                             <i class="fas fa-envelope mr-2 text-cyan-400"></i>{{ profile.user.email }}
                         </p>
                         <p class="mb-2 flex items-center">
                             <i class="fas fa-phone mr-2 text-cyan-400"></i>{{ profile.phone_number }}
                         </p>
+                        {% endif %}
                         <p class="mb-2 flex items-center">
                             <i class="fas fa-map-marker-alt mr-2 text-cyan-400"></i>{{ profile.location }}
                         </p>
@@ -339,25 +341,6 @@
                                     <form action="{% url 'edit_contact_info' %}" method="POST" class="space-y-3">
                                         {% csrf_token %}
 
-                                        <!-- Email Input -->
-                                        <div class="flex items-center space-x-3">
-                                            <div class="text-cyan-400 w-6 flex justify-center">
-                                                <i class="fas fa-envelope text-base"></i>
-                                            </div>
-                                            <div class="flex-1">
-                                                <label for="email" class="block text-xs font-medium text-gray-300 mb-1">
-                                                    Email Address
-                                                </label>
-                                                <input type="email" name="email" id="email"
-                                                    placeholder="{{ profile.user.email }}" class="w-full px-2 py-1.5 text-sm rounded-md border 
-                                                        border-gray-600 
-                                                        bg-gray-700 
-                                                        text-gray-200
-                                                        focus:outline-none focus:ring-1 focus:ring-cyan-500 
-                                                        transition duration-300">
-                                            </div>
-                                        </div>
-
                                         <!-- Phone Input -->
                                         <div class="flex items-center space-x-3">
                                             <div class="text-cyan-400 w-6 flex justify-center">
@@ -368,7 +351,7 @@
                                                     Phone Number
                                                 </label>
                                                 <input type="tel" name="phone_number" id="phone"
-                                                    placeholder="{{ profile.phone_number }}" class="w-full px-2 py-2 text-sm rounded-md border 
+                                                    placeholder="Phone number" {% if not public %}value="{{ profile.phone_number|default_if_none:'' }}"{% endif %} class="w-full px-2 py-2 text-sm rounded-md border 
                                                         border-gray-600 
                                                         bg-gray-700 
                                                         text-gray-200
@@ -1456,12 +1439,14 @@
 
                     <!-- Contact Info Display -->
                     <div class="glass-card p-6 mt-4">
+                        {% if not public %}
                         <p class="mb-2 flex items-center">
                             <i class="fas fa-envelope mr-2 text-cyan-400"></i>{{ profile.user.email }}
                         </p>
                         <p class="mb-2 flex items-center">
                             <i class="fas fa-phone mr-2 text-cyan-400"></i>{{ profile.phone_number }}
                         </p>
+                        {% endif %}
                         <p class="mb-2 flex items-center">
                             <i class="fas fa-map-marker-alt mr-2 text-cyan-400"></i>{{ profile.location }}
                         </p>
@@ -1517,25 +1502,6 @@
                                     <form action="{% url 'edit_contact_info' %}" method="POST" class="space-y-3">
                                         {% csrf_token %}
 
-                                        <!-- Email Input -->
-                                        <div class="flex items-center space-x-3">
-                                            <div class="text-cyan-400 w-6 flex justify-center">
-                                                <i class="fas fa-envelope text-base"></i>
-                                            </div>
-                                            <div class="flex-1">
-                                                <label for="email" class="block text-xs font-medium text-gray-300 mb-1">
-                                                    Email Address
-                                                </label>
-                                                <input type="email" name="email" id="email"
-                                                    placeholder="{{ profile.user.email }}" class="w-full px-2 py-1.5 text-sm rounded-md border 
-                                                        border-gray-600 
-                                                        bg-gray-700 
-                                                        text-gray-200
-                                                        focus:outline-none focus:ring-1 focus:ring-cyan-500 
-                                                        transition duration-300">
-                                            </div>
-                                        </div>
-
                                         <!-- Phone Input -->
                                         <div class="flex items-center space-x-3">
                                             <div class="text-cyan-400 w-6 flex justify-center">
@@ -1546,7 +1512,7 @@
                                                     Phone Number
                                                 </label>
                                                 <input type="tel" name="phone_number" id="phone"
-                                                    placeholder="{{ profile.phone_number }}" class="w-full px-2 py-2 text-sm rounded-md border 
+                                                    placeholder="Phone number" {% if not public %}value="{{ profile.phone_number|default_if_none:'' }}"{% endif %} class="w-full px-2 py-2 text-sm rounded-md border 
                                                         border-gray-600 
                                                         bg-gray-700 
                                                         text-gray-200
