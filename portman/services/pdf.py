@@ -105,6 +105,7 @@ def build_context(profile, options):
         'sections': sections,
         'sidebar_sections': [s for s in sections if s[0] in SIDEBAR_KEYS],
         'main_sections': [s for s in sections if s[0] not in SIDEBAR_KEYS],
+        'wrap_at': 0,   # >0 breaks long links into lines of that many characters (narrow columns)
         'page_size': PAGE_SIZES[options.page_size],
         'profile_url': profile_url(profile),
     }

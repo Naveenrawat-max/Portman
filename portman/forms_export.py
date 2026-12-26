@@ -7,7 +7,7 @@ from .services.pdf import SECTION_KEYS, ExportOptions
 
 TEMPLATE_CHOICES = [('classic', 'Classic (one column, ATS friendly)'),
                     ('modern', 'Modern (two columns)'),
-                    ('compact', 'Compact (dense one page)')]
+                    ('compact', 'Compact (tight spacing, shorter)')]
 SIZE_CHOICES = [('a4', 'A4'), ('letter', 'US Letter')]
 
 
