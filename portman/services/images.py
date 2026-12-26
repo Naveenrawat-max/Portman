@@ -27,21 +27,21 @@ def _read(upload):
     return upload.read(MAX_BYTES + 1)
 
 
-def _open_verified(data):
+def _open_verified(data, formats=ALLOWED_FORMATS):
     """Return (format, decoded image) or raise ValidationError."""
     try:
-        probe = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+        probe = Image.open(io.BytesIO(data), formats=formats)
         fmt = probe.format
         if probe.width * probe.height > MAX_PIXELS:
             raise ValidationError('Image dimensions are too large.', code='image_pixels')
         probe.verify()
-        img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
+        img = Image.open(io.BytesIO(data), formats=formats)
         if img.width * img.height > MAX_PIXELS:
             raise ValidationError('Image dimensions are too large.', code='image_pixels')
         img.load()
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise ValidationError(INVALID, code='image_invalid')
-    if fmt not in FORMATS:
+    if fmt not in formats:
         raise ValidationError(INVALID, code='image_format')
     return fmt, img
 
@@ -66,3 +66,24 @@ def process_image(upload):
     out = io.BytesIO()
     _clean_copy(img, fmt).save(out, fmt, **kwargs)
     return ContentFile(out.getvalue(), name=f'{uuid.uuid4().hex}.{ext}')
+
+
+PREVIEW_WIDTH = 600
+PREVIEW_FORMATS = ALLOWED_FORMATS + ('GIF',)   # link previews also accept a (first-frame) GIF
+
+
+def make_preview_thumbnail(data):
+    """Re-encode downloaded bytes as a small WebP thumbnail (at most 600 px wide).
+
+    Same safety as uploads: format allow-list, pixel cap before decoding, metadata dropped.
+    Raises ValidationError for anything that is not a usable image.
+    """
+    _, img = _open_verified(data, PREVIEW_FORMATS)
+    img = ImageOps.exif_transpose(img)
+    img.thumbnail((PREVIEW_WIDTH, PREVIEW_WIDTH * 4))
+    img = img.convert('RGBA' if 'A' in img.getbands() or img.mode == 'P' else 'RGB')
+    clean = Image.new(img.mode, img.size)
+    clean.paste(img)
+    out = io.BytesIO()
+    clean.save(out, 'WEBP', quality=80)
+    return ContentFile(out.getvalue(), name=f'{uuid.uuid4().hex}.webp')

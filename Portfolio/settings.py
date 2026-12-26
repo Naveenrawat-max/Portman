@@ -266,3 +266,8 @@ LOGGING = {
         'django.security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
     },
 }
+
+# ---------------------   LINK PREVIEWS  ----------------
+# Fetching linked pages' public metadata happens in a small background pool after a save (and in the
+# `refresh_link_previews` command), never during a page view. Off in tests: they opt in explicitly.
+LINK_PREVIEW_BACKGROUND = config('LINK_PREVIEW_BACKGROUND', default=not TESTING, cast=bool)

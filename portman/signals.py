@@ -3,7 +3,8 @@ from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
 
-from .models import Profile, ProjectImage
+from .models import Certification, CustomLink, LinkPreview, Profile, Project, ProjectImage, Publication
+from .services import link_previews
 from .services.usernames import suggest_username
 
 
@@ -24,3 +25,21 @@ def delete_project_image_file(sender, instance, **kwargs):
         storage, name = instance.image.storage, instance.image.name
         # Only after the transaction commits: a rollback must not leave a row without its file.
         transaction.on_commit(lambda: storage.delete(name))
+
+
+@receiver(post_delete, sender=LinkPreview)
+def delete_link_preview_file(sender, instance, **kwargs):
+    if instance.image:
+        storage, name = instance.image.storage, instance.image.name
+        transaction.on_commit(lambda: storage.delete(name))
+
+
+@receiver(post_save, sender=Profile)
+@receiver(post_save, sender=Project)
+@receiver(post_save, sender=CustomLink)
+@receiver(post_save, sender=Certification)
+@receiver(post_save, sender=Publication)
+def queue_link_previews(sender, instance, created, raw=False, update_fields=None, **kwargs):
+    """A saved URL gets a pending preview row now and is fetched in the background after commit."""
+    if not raw:
+        link_previews.on_saved(instance, update_fields)

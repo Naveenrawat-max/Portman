@@ -1,6 +1,8 @@
+import uuid
 import secrets
 
 from django.db import models
+from django.utils import timezone
 from django.contrib.auth.models import User
 
 from .validators import (
@@ -297,3 +299,39 @@ class UsernameRedirect(models.Model):
 
     def __str__(self):
         return f"{self.old_username} -> {self.profile_id}"
+
+
+def preview_image_path(instance, filename):
+    """Random file name under previews/: never anything taken from the remote site."""
+    ext = filename.rsplit('.', 1)[-1] if '.' in filename else 'webp'
+    return f'previews/{uuid.uuid4().hex}.{ext}'
+
+
+class LinkPreview(models.Model):
+    """Cached public metadata of a linked page, shared by everyone who links to that URL.
+
+    Only what the page publishes about itself is stored (title, description, site name and a
+    re-encoded thumbnail copied to our own storage). Never filled during a page view.
+    """
+    PENDING, OK, FAILED, BLOCKED = 'pending', 'ok', 'failed', 'blocked'
+    STATUS_CHOICES = [(PENDING, 'Pending'), (OK, 'Ready'), (FAILED, 'Failed'), (BLOCKED, 'Blocked')]
+
+    url_hash = models.CharField(max_length=64, unique=True)   # sha256 of the normalised URL
+    url = models.URLField(max_length=2000)
+    final_url = models.URLField(max_length=2000, blank=True)
+    title = models.CharField(max_length=300, blank=True)
+    description = models.CharField(max_length=500, blank=True)
+    site_name = models.CharField(max_length=100, blank=True)
+    image = models.ImageField(upload_to=preview_image_path, blank=True)
+    status = models.CharField(max_length=10, choices=STATUS_CHOICES, default=PENDING, db_index=True)
+    fetched_at = models.DateTimeField(null=True, blank=True)
+    next_refresh_at = models.DateTimeField(null=True, blank=True)   # null = due now
+    fail_count = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_seen_at = models.DateTimeField(default=timezone.now)   # last time a profile referenced it
+
+    class Meta:
+        indexes = [models.Index(fields=['next_refresh_at'], name='linkpreview_due_idx')]
+
+    def __str__(self):
+        return f'{self.url} ({self.status})'
