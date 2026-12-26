@@ -8,7 +8,7 @@ from django.utils.cache import add_never_cache_headers, patch_cache_control
 from django.views.decorators.http import require_safe
 
 from .models import Profile
-from .services import blur, link_previews, username_change, views_counter, visibility
+from .services import blur, link_previews, sharing, username_change, views_counter, visibility
 from .services.sections_public import job_preferences, portfolio_sections
 
 NOINDEX = 'noindex, nofollow'
@@ -67,7 +67,12 @@ def public_profile(request, username):
                'page_url': request.build_absolute_uri(f'/{profile.username}/')}
     if access.full:
         context['show_report'] = not _is_owner(viewer, profile) and not access.preview
-        context['sections'] = portfolio_sections(profile)
+        limit = sharing.selected_project_ids(access.link) if access.link else None
+        context['sections'] = portfolio_sections(profile, limit)
+        # Projects on this page; anything that points at a project (skill proof) must stay within it.
+        context['visible_project_ids'] = {
+            item.pk for key, _, items in context['sections']
+            if key in ('featured_projects', 'projects') for item in items}
         context['links'] = list(profile.links.all())
         context['previews'] = link_previews.previews_for(link_previews.urls_from(
             [profile, *context['links'], *(i for _, _, items in context['sections'] for i in items)]))
@@ -78,6 +83,8 @@ def public_profile(request, username):
         template = 'public/profile.html'
         if _countable(request, viewer, profile, access):
             views_counter.safe_record_view(profile, request)
+            if access.link:
+                views_counter.safe_record_open(access.link, request)
     else:
         context['blurred_photo'] = blur.blurred_data_uri(profile)
         template = 'public/hidden.html'

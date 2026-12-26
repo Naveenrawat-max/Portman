@@ -1,5 +1,5 @@
 """Decide what a viewer may see of a profile. Pure rules, no HTTP."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from . import sharing
 
@@ -13,6 +13,7 @@ class Access:
     via_key: bool = False
     key_attempted: bool = False
     expired: bool = False       # the key was valid once but has expired
+    link: object = field(default=None, compare=False)   # the ShareLink that granted access
 
     @property
     def private_cache(self):
@@ -29,7 +30,7 @@ def decide(profile, viewer, key, preview, now):
         return Access(full=False, preview=preview, key_attempted=bool(key))
     link = sharing.match_key(profile, key)
     if link is not None and link.is_usable(now):
-        return Access(full=True, via_key=True, key_attempted=True, preview=preview)
+        return Access(full=True, via_key=True, key_attempted=True, preview=preview, link=link)
     expired = link is not None and link.active and link.is_expired(now)
     if profile.visibility == 'open':
         return Access(full=True, noindex=preview or bool(key), preview=preview,
