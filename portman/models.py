@@ -33,6 +33,11 @@ class Profile(models.Model):
     website = models.URLField(blank=True, null=True)
     linkedin = models.URLField(blank=True, null=True)
     github = models.URLField(blank=True, null=True)
+    # Set by an admin: the owner cannot reopen the profile until it is cleared.
+    locked_by_admin = models.BooleanField(default=False)
+    username_changed_at = models.DateTimeField(null=True, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    first_published_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return self.username
@@ -234,3 +239,57 @@ class ShareLink(models.Model):
 
     def __str__(self):
         return f"Share link for {self.profile_id}"
+
+
+class ProfileView(models.Model):
+    """One visitor-day. The hash is purged after 24 hours; counts live in DailyViewCount."""
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="view_hashes")
+    day = models.DateField()
+    visitor_hash = models.CharField(max_length=64)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['profile', 'day', 'visitor_hash'], name='unique_profile_view_per_day')]
+
+
+class DailyViewCount(models.Model):
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="daily_views")
+    day = models.DateField()
+    count = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['-day']
+        constraints = [models.UniqueConstraint(
+            fields=['profile', 'day'], name='unique_daily_view_count')]
+
+
+class Report(models.Model):
+    REASON_CHOICES = [('spam', 'Spam'), ('impersonation', 'Impersonation'),
+                      ('offensive', 'Offensive content'), ('other', 'Other')]
+    DETAILS_MAX = 300
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="reports")
+    reason = models.CharField(max_length=20, choices=REASON_CHOICES)
+    details = models.CharField(max_length=DETAILS_MAX, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+    def __str__(self):
+        return f"Report on {self.profile_id}: {self.reason}"
+
+
+class UsernameRedirect(models.Model):
+    """An old username that still redirects to the profile (and cannot be taken) until it expires."""
+    old_username = models.CharField(max_length=30, unique=True)
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="old_usernames")
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+
+    def is_active(self, now):
+        return self.expires_at > now
+
+    def __str__(self):
+        return f"{self.old_username} -> {self.profile_id}"
