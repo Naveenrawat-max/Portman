@@ -262,3 +262,26 @@ class UnicodeTests(PdfBase):
         self.p.headline = 'Инженер Ελληνικά'
         self.p.save()
         self.assertIn('Инженер Ελληνικά', text_of(self.post()))
+
+
+class HardeningFixTests(PdfBase):
+    def test_weird_entry_ids_do_not_500(self):
+        r = self.post({'listed': ['work_experience'], 'sections': ['work_experience'],
+                       'entry_work_experience': ['²', '9' * 5000, 'x']})
+        self.assertLess(r.status_code, 500)
+
+    def test_renderer_exception_maps_to_pdf_error(self):
+        from unittest import mock
+        with mock.patch('portman.services.pdf.pisa.CreatePDF', side_effect=RuntimeError('boom')):
+            with self.assertRaises(pdf.PdfError):
+                pdf.build_resume_pdf(self.p, pdf.ExportOptions())
+            r = self.post()
+        self.assertContains(r, 'Could not build the PDF', status_code=500)
+
+    def test_resource_policy_blocks_files_and_remote(self):
+        policy = pdf.resource_policy()
+        from xhtml2pdf.config.resources import ResourceAccessError
+        for bad in ('/etc/passwd', 'file:///etc/passwd', 'http://example.com/x.png'):
+            with self.assertRaises(ResourceAccessError):
+                (policy.check_url(bad) if bad.startswith('http') else policy.check_path(__import__('pathlib').Path(bad)))
+        policy.check_path(__import__('pathlib').Path(pdf.FONT_DIR) / 'DejaVuSans.ttf')

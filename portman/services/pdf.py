@@ -1,16 +1,18 @@
 """Resume PDF export: options, data selection and rendering with xhtml2pdf.
 
 `build_resume_pdf(profile, options)` returns real, selectable-text PDF bytes using only
-built-in fonts. No remote fetching: `link_callback` resolves local MEDIA/STATIC files only.
+built-in fonts. No remote fetching: `link_callback` resolves local MEDIA/STATIC files only, enforced by a strict resource policy.
 """
 import io
 import os
 from dataclasses import dataclass, field
+from pathlib import Path
 from urllib.parse import unquote, urlparse
 
 from django.conf import settings
 from django.template.loader import render_to_string
 from xhtml2pdf import pisa
+from xhtml2pdf.config.resources import ResourceAccessPolicy
 
 from ..sections import SECTIONS
 
@@ -125,10 +127,21 @@ def link_callback(uri, rel):
     return None
 
 
+def resource_policy():
+    """Strict policy: no network, local reads only inside the font, media and static folders."""
+    roots = [Path(FONT_DIR)] + [Path(r) for r in (settings.MEDIA_ROOT, settings.STATIC_ROOT) if r]
+    return ResourceAccessPolicy(allow_remote=False, allow_private_networks=False, base_dir=roots[0],
+                                extra_roots=tuple(roots[1:]), allow_local_outside_base=False)
+
+
 def build_resume_pdf(profile, options):
     html = render_to_string(f'pdf/{options.template}.html', build_context(profile, options))
     out = io.BytesIO()
-    result = pisa.CreatePDF(html, dest=out, encoding='utf-8', link_callback=link_callback)
+    try:
+        result = pisa.CreatePDF(html, dest=out, encoding='utf-8', link_callback=link_callback,
+                                resource_policy=resource_policy())
+    except Exception as exc:   # renderer bugs must not become a raw 500
+        raise PdfError('Could not build the PDF') from exc
     if result.err:
         raise PdfError('Could not build the PDF')
     return out.getvalue()

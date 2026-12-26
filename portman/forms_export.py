@@ -1,4 +1,6 @@
 """Validates the resume export form and turns it into ExportOptions."""
+import re
+
 from django import forms
 
 from .services.pdf import SECTION_KEYS, ExportOptions
@@ -24,7 +26,7 @@ class ExportForm(forms.Form):
         for key in data['listed']:
             ids = set()
             for raw in post.getlist(f'entry_{key}'):
-                if raw.isdigit():
+                if re.fullmatch(r'[0-9]{1,12}', raw):
                     ids.add(int(raw))
             entries[key] = ids   # foreign ids never match: items come from the owner's profile
         return ExportOptions(
