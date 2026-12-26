@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load static %}
+{# Shared card shell for account pages. Child templates fill: auth_title, auth_subtitle, auth_body. #}
+{% block content %}
+<div class="min-h-screen flex items-center justify-center pt-24 pb-12 px-4 bg-gradient-to-br from-cyan-500 to-purple-600">
+    <div class="w-full max-w-md">
+        <div class="text-center mb-6">
+            <a href="{% url 'home' %}" class="inline-block">
+                <div class="flex items-center justify-center h-20 w-20 rounded-full bg-gradient-to-br from-cyan-500 to-purple-600 mx-auto mb-4 shadow-lg glow">
+                    <span class="text-3xl font-bold text-white">P</span>
+                </div>
+            </a>
+            <h1 class="text-3xl font-bold text-white glow-text">PORTMAN</h1>
+            <p class="text-gray-300 mt-2">{% block auth_subtitle %}{% endblock %}</p>
+        </div>
+        <div class="bg-transparent backdrop-blur-sm border-2 border-black rounded-xl shadow-2xl overflow-hidden">
+            <div class="h-2 bg-gradient-to-r from-cyan-500 to-purple-600"></div>
+            <div class="p-8">
+                <h2 class="text-xl font-semibold glow-text text-white mb-6">{% block auth_title %}{% endblock %}</h2>
+                {% if messages %}
+                <div class="mb-6">
+                    {% for message in messages %}
+                    <div class="p-3 rounded-lg text-sm mb-3 {% if message.tags == 'success' %}bg-green-900/50 text-green-300 border border-green-700{% elif message.tags == 'error' %}bg-red-900/50 text-red-300 border border-red-700{% else %}bg-blue-900/50 text-blue-300 border border-blue-700{% endif %}">{{ message }}</div>
+                    {% endfor %}
+                </div>
+                {% endif %}
+                {% block auth_body %}{% endblock %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

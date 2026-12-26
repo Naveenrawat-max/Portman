@@ -1,0 +1,3 @@
+<p class="font-medium text-white">{{ item.position }} <span class="text-gray-400">at {{ item.company_name }}</span></p>
+<p class="text-xs text-gray-400">{{ item.get_employment_type_display }}{% if item.location %} · {{ item.location }}{% endif %} · {{ item.start_date|date:"M Y" }} - {% if item.is_current or not item.end_date %}Present{% else %}{{ item.end_date|date:"M Y" }}{% endif %}</p>
+{% if item.description %}<p class="text-sm text-gray-300 mt-1">{{ item.description|truncatewords:30 }}</p>{% endif %}

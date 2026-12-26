@@ -1,0 +1,4 @@
+<h1>{{ name }}</h1>
+{% if profile.headline %}<p class="headline">{{ profile.headline }}</p>{% endif %}
+{% if contact %}<p class="dim">{{ contact|join:" | " }}</p>{% endif %}
+{% if web %}<p class="dim">{{ web|join:" | " }}</p>{% endif %}

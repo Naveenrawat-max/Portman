@@ -1,0 +1,7 @@
+{% autoescape off %}Hi {{ user.first_name|default:user.username }},
+
+Welcome to Portman. Confirm your email address to activate your account:
+{{ url }}
+
+The link works for 24 hours. If you did not sign up, ignore this email.
+{% endautoescape %}

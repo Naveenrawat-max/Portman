@@ -1,0 +1,3 @@
+<p class="font-medium text-white">{{ item.title }}</p>
+<p class="text-xs text-gray-400">{{ item.organization }} · {{ item.issue_date|date:"M Y" }}{% if item.expiration_date %} - {{ item.expiration_date|date:"M Y" }}{% endif %}</p>
+{% if item.credential_url %}<p class="text-xs mt-1">{% include 'dashboard/_link_status.html' with url=item.credential_url %}</p>{% endif %}

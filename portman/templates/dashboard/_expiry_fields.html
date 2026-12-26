@@ -1,0 +1,8 @@
+<form method="post" action="{% url 'share_create' %}" class="flex flex-wrap gap-3 items-center">
+    {% csrf_token %}
+    <select name="expiry" class="bg-gray-800 text-gray-200 rounded px-3 py-2 border border-gray-600" aria-label="Expiry">
+        {% for value, label in choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+    </select>
+    <input type="date" name="custom_date" class="bg-gray-800 text-gray-200 rounded px-3 py-2 border border-gray-600" aria-label="Custom date (used with Custom date)">
+    <button type="submit" class="btn-primary px-4 py-2 rounded-lg">{{ button }}</button>
+</form>

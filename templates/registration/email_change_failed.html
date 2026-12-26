@@ -1,0 +1,7 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Email change failed{% endblock %}
+{% block auth_title %}Link not valid{% endblock %}
+{% block auth_body %}
+<p class="text-gray-300">{% if code == 'expired' %}This link has expired.{% elif code == 'taken' %}That email is now used by another account.{% else %}This link is not valid or was already used.{% endif %} Start the change again from your account settings.</p>
+<p class="mt-6 text-center text-sm"><a href="{% url 'account' %}" class="text-cyan-300 hover:text-cyan-200">Account settings</a></p>
+{% endblock %}

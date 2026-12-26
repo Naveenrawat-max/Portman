@@ -1,0 +1,18 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }} - Portman{% endblock %}
+{% block content %}
+<div class="max-w-xl mx-auto px-4 py-10 pt-24">
+    <div class="glass p-8">
+        <h1 class="text-xl font-bold text-white mb-4">{{ title }}</h1>
+        <form method="post" novalidate>
+            {% csrf_token %}
+            {% include 'registration/_form_errors.html' %}
+            {% for field in form %}{% include 'registration/_field.html' %}{% endfor %}
+            <div class="flex justify-end gap-2 mt-6">
+                <a href="{% url 'dashboard' %}" class="btn-secondary px-4 py-2">Cancel</a>
+                <button type="submit" class="btn-primary px-4 py-2">Save</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

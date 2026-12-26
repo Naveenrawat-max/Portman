@@ -1,0 +1,12 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Delete account{% endblock %}
+{% block auth_title %}Delete your account{% endblock %}
+{% block auth_body %}
+<p class="text-gray-300">This permanently deletes your account, profile, every entry and all uploaded files. It cannot be undone.</p>
+<form method="post" class="mt-4">
+    {% csrf_token %}
+    {% for field in form %}{% include "registration/_field.html" %}{% endfor %}
+    <button type="submit" class="mt-6 w-full py-3 bg-red-600 hover:bg-red-700 text-white font-medium rounded-lg transition-all duration-300">Delete my account</button>
+</form>
+<p class="mt-6 text-center text-sm"><a href="{% url 'dashboard' %}" class="text-cyan-300 hover:text-cyan-200">Cancel</a></p>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% comment %}Meta for public pages. Expects: title, description, page_url, access, image (optional).{% endcomment %}
+<meta name="description" content="{{ description }}">
+{% if access.noindex %}<meta name="robots" content="noindex, nofollow">{% else %}<link rel="canonical" href="{{ page_url }}">{% endif %}
+<meta property="og:type" content="profile">
+<meta property="og:site_name" content="Portman">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+{% if not access.noindex %}<meta property="og:url" content="{{ page_url }}">{% endif %}
+{% if image %}<meta property="og:image" content="{{ image }}">{% endif %}
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{{ title }}">
+<meta name="twitter:description" content="{{ description }}">
+{% if image %}<meta name="twitter:image" content="{{ image }}">{% endif %}

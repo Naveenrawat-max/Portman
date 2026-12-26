@@ -1,0 +1,10 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Confirm email change{% endblock %}
+{% block auth_title %}Confirm new email{% endblock %}
+{% block auth_body %}
+<p class="text-gray-300">Change the email of your Portman account to <strong>{{ new_email }}</strong>?</p>
+<form method="post" class="mt-6">{% csrf_token %}
+<button type="submit" class="w-full rounded bg-cyan-600 px-4 py-2 font-semibold text-white hover:bg-cyan-500">Confirm change</button>
+</form>
+<p class="mt-6 text-center text-sm"><a href="{% url 'account' %}" class="text-cyan-300 hover:text-cyan-200">Cancel</a></p>
+{% endblock %}

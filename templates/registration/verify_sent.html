@@ -1,0 +1,7 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Verify your email{% endblock %}
+{% block auth_title %}Check your email{% endblock %}
+{% block auth_body %}
+<p class="text-gray-300">We sent you a verification link. Open it within 24 hours to activate your account, then sign in.</p>
+<p class="mt-6 text-center text-sm text-gray-400">No email? <a href="{% url 'verify_resend' %}" class="text-cyan-300 hover:text-cyan-200">Send it again</a></p>
+{% endblock %}

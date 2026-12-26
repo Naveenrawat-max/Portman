@@ -1,0 +1,15 @@
+<div class="flex items-start gap-1 shrink-0">
+    <form method="post" action="{% url 'move_'|add:section.key item.pk %}">{% csrf_token %}
+        <input type="hidden" name="direction" value="up">
+        <button type="submit" class="p-2 text-gray-400 hover:text-cyan-400" aria-label="Move up"><i class="fas fa-arrow-up"></i></button>
+    </form>
+    <form method="post" action="{% url 'move_'|add:section.key item.pk %}">{% csrf_token %}
+        <input type="hidden" name="direction" value="down">
+        <button type="submit" class="p-2 text-gray-400 hover:text-cyan-400" aria-label="Move down"><i class="fas fa-arrow-down"></i></button>
+    </form>
+    <a href="{% url 'edit_'|add:section.key item.pk %}" class="p-2 text-gray-400 hover:text-cyan-400" aria-label="Edit"><i class="fas fa-pen"></i></a>
+    <form method="post" action="{% url 'delete_'|add:section.key item.pk %}"
+          onsubmit="return confirm('Delete this {{ section.label }}?');">{% csrf_token %}
+        <button type="submit" class="p-2 text-gray-400 hover:text-red-400" aria-label="Delete"><i class="fas fa-trash"></i></button>
+    </form>
+</div>

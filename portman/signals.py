@@ -1,13 +1,52 @@
-from django.db.models.signals import post_save
-from django.dispatch import receiver
 from django.contrib.auth.models import User
-from .models import Profile
+from django.core.signals import request_finished
+from django.db import transaction
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
+
+from .models import Certification, CustomLink, LinkPreview, Profile, Project, ProjectImage, Publication
+from .services import link_previews
+from .services.usernames import suggest_username
+
 
 @receiver(post_save, sender=User)
 def create_user_profile(sender, instance, created, **kwargs):
-    if created:
-        Profile.objects.get_or_create(user=instance)  # Ensure no duplicate creation
+    """Every user gets a profile (e.g. superusers made with createsuperuser)."""
+    if created and not kwargs.get('raw'):   # loaddata brings its own profile
+        # An account created active (createsuperuser, admin) needs no email verification.
+        Profile.objects.get_or_create(
+            user=instance, defaults={'username': suggest_username(instance.username, ignore_user=instance),
+                                     'email_verified': instance.is_active})
 
-@receiver(post_save, sender=User)
-def save_user_profile(sender, instance, **kwargs):
-    instance.profile.save()
+
+@receiver(post_delete, sender=ProjectImage)
+def delete_project_image_file(sender, instance, **kwargs):
+    """Remove the stored file when an image row goes away (also on project cascade)."""
+    if instance.image:
+        storage, name = instance.image.storage, instance.image.name
+        # Only after the transaction commits: a rollback must not leave a row without its file.
+        transaction.on_commit(lambda: storage.delete(name))
+
+
+@receiver(post_delete, sender=LinkPreview)
+def delete_link_preview_file(sender, instance, **kwargs):
+    if instance.image:
+        storage, name = instance.image.storage, instance.image.name
+        transaction.on_commit(lambda: storage.delete(name))
+
+
+@receiver(post_save, sender=Profile)
+@receiver(post_save, sender=Project)
+@receiver(post_save, sender=CustomLink)
+@receiver(post_save, sender=Certification)
+@receiver(post_save, sender=Publication)
+def queue_link_previews(sender, instance, created, raw=False, update_fields=None, **kwargs):
+    """A saved URL gets a pending preview row now and is fetched in the background after commit."""
+    if not raw:
+        link_previews.on_saved(instance, update_fields)
+
+
+@receiver(request_finished)
+def maintain_link_previews(sender, **kwargs):
+    """Hourly at most: refresh stale previews and purge unused ones, in the background pool."""
+    link_previews.maybe_maintain()

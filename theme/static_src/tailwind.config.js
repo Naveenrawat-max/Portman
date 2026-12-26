@@ -25,6 +25,9 @@ module.exports = {
          * Adjust the following line to match your project structure.
          */
         '../../**/templates/**/*.html',
+        '../../templates/**/*.html',
+        '../../portman/templates/**/*.html',
+        '../../theme/templates/**/*.html',
 
         /**
          * JS: If you use Tailwind CSS in JavaScript, uncomment the following lines and make sure
@@ -39,7 +42,8 @@ module.exports = {
          * Python: If you use Tailwind CSS classes in Python, uncomment the following line
          * and make sure the pattern below matches your project structure.
          */
-        // '../../**/*.py'
+        '../../portman/**/*.py',
+        '../../Portfolio/**/*.py',
     ],
     theme: {
         extend: {},

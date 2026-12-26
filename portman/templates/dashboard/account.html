@@ -1,0 +1,47 @@
+{% extends 'base.html' %}
+{% block title %}Account settings - Portman{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 py-10 pt-24 space-y-6">
+    <a href="{% url 'dashboard' %}" class="text-sm text-cyan-400 hover:text-cyan-300"><i class="fas fa-arrow-left mr-1"></i>Back to dashboard</a>
+    {% include '_messages.html' %}
+    <h1 class="text-2xl font-bold text-white">Account settings</h1>
+
+    <section class="glass p-6" id="username">
+        <h2 class="text-lg font-semibold text-white">Username</h2>
+        <p class="text-gray-400 text-sm">Your public link is /{{ profile.username }}/</p>
+        <form method="post" action="{% url 'account_username' %}">
+            {% csrf_token %}
+            {% include 'registration/_form_errors.html' with form=username_form %}
+            {% for field in username_form %}{% include "registration/_field.html" %}{% endfor %}
+            <button type="submit" class="btn-primary mt-4 px-4 py-2 rounded">Change username</button>
+        </form>
+    </section>
+
+    <section class="glass p-6" id="email">
+        <h2 class="text-lg font-semibold text-white">Email</h2>
+        <p class="text-gray-400 text-sm">Sign-in email: {{ request.user.email }} (never shown publicly)</p>
+        <form method="post" action="{% url 'account_email' %}">
+            {% csrf_token %}
+            {% include 'registration/_form_errors.html' with form=email_form %}
+            {% for field in email_form %}{% include "registration/_field.html" %}{% endfor %}
+            <button type="submit" class="btn-primary mt-4 px-4 py-2 rounded">Send confirmation link</button>
+        </form>
+    </section>
+
+    <section class="glass p-6" id="password">
+        <h2 class="text-lg font-semibold text-white">Change password</h2>
+        <form method="post" action="{% url 'account_password' %}">
+            {% csrf_token %}
+            {% include 'registration/_form_errors.html' with form=password_form %}
+            {% for field in password_form %}{% include "registration/_field.html" %}{% endfor %}
+            <button type="submit" class="btn-primary mt-4 px-4 py-2 rounded">Change password</button>
+        </form>
+    </section>
+
+    <section class="glass p-6 flex flex-wrap gap-4 justify-between items-center">
+        <div><h2 class="text-lg font-semibold text-white">Your data</h2>
+            <p class="text-gray-400 text-sm">Download everything you have stored as JSON.</p></div>
+        <a href="{% url 'export_data' %}" class="btn-secondary px-4 py-2 rounded"><i class="fas fa-download mr-1"></i>Download my data</a>
+    </section>
+</div>
+{% endblock %}

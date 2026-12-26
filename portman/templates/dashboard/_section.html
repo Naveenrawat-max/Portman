@@ -1,0 +1,29 @@
+<section class="glass p-6" id="section-{{ section.key }}">
+    <div class="flex justify-between items-center mb-4">
+        <h2 class="text-lg font-semibold text-white">{{ section.title }}</h2>
+        <a href="{% url 'add_'|add:section.key %}" class="btn-primary px-3 py-1 text-sm">
+            <i class="fas fa-plus mr-1"></i>Add {{ section.label }}</a>
+    </div>
+    {% if items %}
+    <ul class="space-y-3">
+        {% for item in items %}
+        <li class="glass-card p-4 flex gap-4">
+            <div class="flex-1 min-w-0">
+                {% if section.key == 'work_experience' %}{% include 'dashboard/items/work_experience.html' %}
+                {% elif section.key == 'project' %}{% include 'dashboard/items/project.html' %}
+                {% elif section.key == 'education' %}{% include 'dashboard/items/education.html' %}
+                {% elif section.key == 'skill' %}{% include 'dashboard/items/skill.html' %}
+                {% elif section.key == 'technology' %}{% include 'dashboard/items/technology.html' %}
+                {% elif section.key == 'certification' %}{% include 'dashboard/items/certification.html' %}
+                {% elif section.key == 'publication' %}{% include 'dashboard/items/publication.html' %}
+                {% elif section.key == 'achievement' %}{% include 'dashboard/items/achievement.html' %}
+                {% else %}{% include 'dashboard/items/link.html' %}{% endif %}
+            </div>
+            {% include 'dashboard/_item_actions.html' %}
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="text-gray-400 text-sm">Nothing here yet.</p>
+    {% endif %}
+</section>
