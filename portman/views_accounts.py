@@ -101,8 +101,18 @@ class ResendVerificationView(RateLimitedMixin, FormView):
         return render(self.request, 'registration/verify_resend.html', {'sent': True})
 
 
+LOGIN_NAME_LIMIT = 20      # failed-or-not attempts per login name per hour, across all IPs
+LOGIN_NAME_WINDOW = 3600
+
+
 class LoginView(RateLimitedMixin, auth_views.LoginView):
     rate_key = 'login'
+
+    def dispatch(self, request, *args, **kwargs):
+        if request.method == 'POST' and not ratelimit.hit_identifier(
+                'login', request.POST.get('username', ''), LOGIN_NAME_LIMIT, LOGIN_NAME_WINDOW):
+            return too_many_requests(request)
+        return super().dispatch(request, *args, **kwargs)
     authentication_form = LoginForm
     redirect_authenticated_user = True
 

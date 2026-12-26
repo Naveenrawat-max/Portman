@@ -99,3 +99,76 @@ class WindowExpiryTests(TestCase):
                 exp = timezone.make_aware(exp, datetime.timezone.utc)
             left = (exp - timezone.now()).total_seconds()
             self.assertGreater(left, 3000)   # not reset to the 300 s default
+
+
+class AdminLoginRateLimitTests(TestCase):
+    """/admin/login/ is Django's own view, so it needs its own throttle."""
+
+    def setUp(self):
+        cache.clear()
+        from django.contrib.auth.models import User
+        from .helpers import PASSWORD
+        self.url = '/admin/login/'
+        self.su = User.objects.create_superuser('boss', 'boss@example.com', PASSWORD)
+        self.password = PASSWORD
+
+    def attempt(self, username='boss', password='nope-nope', addr='1.2.3.4'):
+        return self.client.post(
+            self.url, {'username': username, 'password': password, 'next': '/admin/'},
+            REMOTE_ADDR=addr)
+
+    def test_get_is_never_limited(self):
+        for _ in range(10):
+            self.assertEqual(self.client.get(self.url, REMOTE_ADDR='1.2.3.4').status_code, 200)
+
+    def test_sixth_post_from_one_ip_is_429(self):
+        codes = [self.attempt(username=f'user{i}').status_code for i in range(6)]
+        self.assertEqual(codes[:5], [200] * 5)
+        self.assertEqual(codes[5], 429)
+        self.assertEqual(self.attempt(username='other').status_code, 429)
+
+    def test_correct_password_blocked_once_limited(self):
+        for i in range(5):
+            self.attempt(username=f'user{i}')
+        resp = self.attempt(password=self.password)
+        self.assertEqual(resp.status_code, 429)
+        self.assertNotIn('_auth_user_id', self.client.session)
+
+    def test_username_is_limited_across_many_ips(self):
+        codes = [self.attempt(addr=f'10.0.0.{i}').status_code for i in range(1, 12)]
+        self.assertIn(429, codes)
+        self.assertEqual(codes[0], 200)
+
+    def test_username_limit_is_case_insensitive(self):
+        codes = [self.attempt(username=name, addr=f'10.1.0.{i}').status_code
+                 for i, name in enumerate(['Boss', 'BOSS', 'boss '] * 4)]
+        self.assertIn(429, codes)
+
+    def test_normal_login_still_works(self):
+        resp = self.attempt(password=self.password)
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(self.client.get('/admin/', REMOTE_ADDR='1.2.3.4').status_code, 200)
+
+    def test_response_has_retry_after(self):
+        for i in range(5):
+            self.attempt(username=f'user{i}')
+        self.assertIn('Retry-After', self.attempt())
+
+
+class LoginPerNameLimitTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_one_name_from_many_ips_is_limited(self):
+        codes = [self.client.post('/login/', {'username': 'victim', 'password': 'x'},
+                                  REMOTE_ADDR=f'10.2.0.{i}').status_code for i in range(1, 25)]
+        self.assertEqual(codes[0], 200)
+        self.assertEqual(codes[-1], 429)
+
+    def test_other_names_are_unaffected(self):
+        for i in range(1, 21):
+            self.client.post('/login/', {'username': 'victim', 'password': 'x'},
+                             REMOTE_ADDR=f'10.3.0.{i}')
+        resp = self.client.post('/login/', {'username': 'someone-else', 'password': 'x'},
+                                REMOTE_ADDR='10.3.1.1')
+        self.assertEqual(resp.status_code, 200)

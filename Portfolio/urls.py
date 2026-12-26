@@ -17,13 +17,14 @@ Including another URLconf
 from django.contrib import admin
 from django.urls import path, include, re_path
 from django.conf import settings
-from portman.views_admin import stats_view
+from portman.views_admin import admin_login, stats_view
 from portman.views_media import media
 
 
 urlpatterns = [
 
     path('admin/portman-stats/', admin.site.admin_view(stats_view), name='portman_stats'),
+    path('admin/login/', admin_login),
     path('admin/', admin.site.urls),
     re_path(r'^%s(?P<path>.*)$' % settings.MEDIA_URL.lstrip('/'), media, name='media'),
     path('', include('portman.urls')),

@@ -1,4 +1,6 @@
 """Per-IP rate limiting on Django's cache: 5 tries per 5 minutes by default."""
+import hashlib
+import hmac
 import logging
 import time
 from ipaddress import ip_address
@@ -42,6 +44,19 @@ def hit(request, key_prefix, limit=DEFAULT_LIMIT, window=DEFAULT_WINDOW):
 def hit_user(user_id, key_prefix, limit, window):
     """Like hit() but counted per signed-in user instead of per IP."""
     return _count(f'rlu_{key_prefix}_{user_id}', limit, window, f'user {user_id} on {key_prefix}')
+
+
+def hit_identifier(key_prefix, identifier, limit, window):
+    """Like hit() but counted per identifier (for example a login name), stored only as a hash."""
+    normalised = (identifier or '').strip().lower()
+    return _count(f'rli_{key_prefix}_{_digest(normalised)}', limit, window,
+                  f'identifier hash {_digest(normalised)[:8]} on {key_prefix}')
+
+
+def _digest(value):
+    """Keyed hash so raw IPs and login names never appear in cache keys or logs."""
+    return hmac.new(f'portman-ratelimit:{settings.SECRET_KEY}'.encode(), str(value).encode(),
+                    hashlib.sha256).hexdigest()[:32]
 
 
 def _count(cache_key, limit, window, who):
