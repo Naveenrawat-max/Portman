@@ -12,16 +12,16 @@ def _sanitize(base):
     return cleaned or 'user'
 
 
-def is_taken(username):
+def is_taken(username, ignore_user=None):
     from portman.models import Profile
     User = get_user_model()
-    return (
-        Profile.objects.filter(username=username).exists()
-        or User.objects.filter(username__iexact=username).exists()
-    )
+    users = User.objects.filter(username__iexact=username)
+    if ignore_user is not None:
+        users = users.exclude(pk=ignore_user.pk)
+    return Profile.objects.filter(username=username).exists() or users.exists()
 
 
-def suggest_username(base):
+def suggest_username(base, ignore_user=None):
     """Return a valid username derived from ``base`` that nobody uses yet."""
     candidate = _sanitize(base)
     while len(candidate) < USERNAME_MIN:
@@ -29,7 +29,7 @@ def suggest_username(base):
     if candidate in RESERVED_USERNAMES:
         candidate = f'{candidate}-1'[:USERNAME_MAX]
     root, n, current = candidate, 1, candidate
-    while is_taken(current) or current in RESERVED_USERNAMES:
+    while is_taken(current, ignore_user) or current in RESERVED_USERNAMES:
         n += 1
         suffix = f'-{n}'
         current = root[:USERNAME_MAX - len(suffix)].rstrip('-') + suffix
