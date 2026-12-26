@@ -1,6 +1,8 @@
 from django.urls import path
 from . import views
 from django.contrib.auth import views as auth_views
+from django.views.generic import TemplateView
+from . import views_accounts as accounts
 
 
 urlpatterns = [
@@ -35,8 +37,21 @@ urlpatterns = [
     
     path('dashboard/edit-contact-info/', views.edit_contact_info, name='edit_contact_info'),
     path('user/<int:user_id>/', views.user_details, name='user_details'),   
+    path('dashboard/delete-account/', accounts.delete_account, name='delete_account'),
+
+    # Accounts
+    path('register/', accounts.RegisterView.as_view(), name='register'),
+    path('verify/sent/', accounts.VerifySentView.as_view(), name='verify_sent'),
+    path('verify/resend/', accounts.ResendVerificationView.as_view(), name='verify_resend'),
+    path('verify/<str:token>/', accounts.verify_email, name='verify_email'),
+    path('login/', accounts.LoginView.as_view(), name='login'),
     path('logout/', auth_views.LogoutView.as_view(), name='logout'),
-    path('register/', views.register, name='register'),
-    path("login/", auth_views.LoginView.as_view(), name="login"),
-    path('login/forget_password/', auth_views.PasswordResetView.as_view(), name='forget_password'),
+    path('login/forget_password/', accounts.PasswordResetView.as_view(), name='forget_password'),
+    path('password-reset/done/', auth_views.PasswordResetDoneView.as_view(), name='password_reset_done'),
+    path('reset/<uidb64>/<token>/', auth_views.PasswordResetConfirmView.as_view(), name='password_reset_confirm'),
+    path('reset/done/', auth_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
+
+    # Static pages
+    path('privacy/', TemplateView.as_view(template_name='privacy.html'), name='privacy'),
+    path('terms/', TemplateView.as_view(template_name='terms.html'), name='terms'),
 ]

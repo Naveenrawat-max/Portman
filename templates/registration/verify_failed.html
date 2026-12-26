@@ -1,0 +1,7 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Verification failed{% endblock %}
+{% block auth_title %}Link not valid{% endblock %}
+{% block auth_body %}
+<p class="text-gray-300">{% if code == 'expired' %}This verification link has expired.{% else %}This verification link is not valid.{% endif %} Request a new one below.</p>
+<p class="mt-6 text-center text-sm"><a href="{% url 'verify_resend' %}" class="text-cyan-300 hover:text-cyan-200">Send a new verification email</a></p>
+{% endblock %}
