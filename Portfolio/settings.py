@@ -271,3 +271,5 @@ LOGGING = {
 # Fetching linked pages' public metadata happens in a small background pool after a save (and in the
 # `refresh_link_previews` command), never during a page view. Off in tests: they opt in explicitly.
 LINK_PREVIEW_BACKGROUND = config('LINK_PREVIEW_BACKGROUND', default=not TESTING, cast=bool)
+# The hourly refresh-and-purge job the web process starts after a request (needs the setting above).
+LINK_PREVIEW_MAINTENANCE = config('LINK_PREVIEW_MAINTENANCE', default=not TESTING, cast=bool)

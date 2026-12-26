@@ -71,7 +71,7 @@ class Net:
         for p in self.patches:
             p.stop()
 
-    def open(self, target, timeout):
+    def open(self, target, timeout, watchdog=None):
         self.calls.append(target)
         route = self.routes[target.url]
         return route() if callable(route) else route
@@ -270,7 +270,7 @@ class Limits(SimpleTestCase):
         with Net({'http://a.example/': html_resp()}) as net:
             seen = []
             real = net.open
-            net.open = lambda target, timeout: (seen.append(timeout), real(target, timeout))[1]
+            net.open = lambda target, timeout, watchdog: (seen.append(timeout), real(target, timeout))[1]
             with mock.patch.object(lf, '_open', net.open):
                 lf.fetch_preview('http://a.example/')
         connect, read = seen[0]

@@ -8,17 +8,20 @@ proxy for the server's own network:
 * the connection is pinned to the validated address (TLS still verifies the original hostname),
   so a second DNS answer cannot redirect us afterwards (DNS rebinding);
 * redirects are followed by hand, at most 3, and each hop is validated again;
-* hard caps on time (about 6 s in total), HTML (512 KB, and we stop at </head>) and images (2 MB);
+* our own site (SITE_URL, ALLOWED_HOSTS) is never fetched;
+* hard caps on wall-clock time (about 6 s, enforced by shutting the socket down), HTML (512 KB, and we stop at </head>) and images (2 MB);
 * only text/html and a short list of image types are read; compressed bodies are refused
   (we ask for `identity`), so a zip bomb cannot expand past the caps;
 * no cookies, no credentials, a fixed User-Agent, and nothing about the user or the profile.
 
 `fetch_preview()` never raises: problems come back as `status` 'failed' or 'blocked'.
 """
+import codecs
 import ipaddress
 import logging
 import re
 import socket
+import threading
 import time
 import unicodedata
 from dataclasses import dataclass
@@ -26,7 +29,10 @@ from html.parser import HTMLParser
 from urllib.parse import urljoin, urlsplit
 
 import requests
+from django.conf import settings
 from requests.adapters import HTTPAdapter
+from urllib3.connection import HTTPConnection, HTTPSConnection
+from urllib3.connectionpool import HTTPConnectionPool, HTTPSConnectionPool
 
 logger = logging.getLogger(__name__)
 
@@ -52,6 +58,9 @@ _EXTRA_BLOCKED = tuple(ipaddress.ip_network(n) for n in (
     '2001::/32',       # Teredo
     '::ffff:0:0/96',   # IPv4-mapped
     '100.64.0.0/10',   # carrier-grade NAT
+    'fec0::/10',       # deprecated site-local IPv6
+    '192.88.99.0/24',  # 6to4 relay anycast
+    '168.63.129.16/32',  # Azure's internal platform address
 ))
 _LOCAL_SUFFIXES = ('.localhost', '.local', '.internal', '.localdomain', '.lan', '.home.arpa')
 # A host made only of digits, dots and 0x-hex parts is an (obfuscated) IP address, not a name.
@@ -64,6 +73,22 @@ class FetchError(Exception):
 
 class Blocked(FetchError):
     status = 'blocked'
+
+
+class Gone(FetchError):
+    gone = True
+
+
+class OwnHost(Blocked):
+    gone = True
+
+
+# Only these codecs ever decode a page: the page names its charset, and some Python codecs
+# (punycode, idna ...) take seconds of CPU on a few hundred KB.
+_CHARSETS = frozenset(
+    ['utf-8', 'ascii', 'shift_jis', 'cp932', 'euc_jp', 'iso2022_jp', 'euc_kr', 'cp949', 'gb2312', 'gbk',
+     'gb18030', 'big5', 'big5hkscs', 'cp950', 'koi8-r', 'koi8-u', 'cp874', 'tis-620']
+    + [f'iso8859-{n}' for n in range(1, 17)] + [f'cp125{n}' for n in range(9)])
 
 
 @dataclass(frozen=True)
@@ -85,6 +110,7 @@ class PreviewResult:
     site_name: str = ''
     image_data: bytes | None = None
     error: str = ''
+    gone: bool = False   # the page says it no longer exists (or is ours): forget it
 
 
 # --- URL validation -----------------------------------------------------------------------------
@@ -125,6 +151,19 @@ def _resolve(host, port):
     return addresses[0].split('%')[0]
 
 
+def _is_own_host(host):
+    """Whether `host` is this site itself (SITE_URL or ALLOWED_HOSTS)."""
+    own = [urlsplit(getattr(settings, 'SITE_URL', '')).hostname or '', *settings.ALLOWED_HOSTS]
+    for name in own:
+        name = name.lower().rstrip('.')
+        if name.startswith('.'):
+            if host == name[1:] or host.endswith(name):
+                return True
+        elif name and host == name:
+            return True
+    return False
+
+
 def validate_url(url):
     """Return a Target for `url` or raise Blocked/FetchError. Resolves DNS (once)."""
     if not isinstance(url, str) or not url or len(url) > MAX_URL or any(ord(c) < 33 for c in url.strip()):
@@ -159,6 +198,8 @@ def validate_url(url):
             host = host.encode('idna').decode('ascii')
         except UnicodeError as exc:
             raise Blocked('invalid host name') from exc
+    if _is_own_host(host):
+        raise OwnHost('our own site')
     ip = _resolve(host, port or (443 if parts.scheme == 'https' else 80))
     path_query = (parts.path or '/') + (f'?{parts.query}' if parts.query else '')
     clean = f'{parts.scheme}://{host if not is_literal or ":" not in host else f"[{host}]"}'
@@ -167,17 +208,82 @@ def validate_url(url):
 
 
 # --- Transport (the only code that touches the network; tests replace _open) -------------------
+class _Watchdog:
+    """Shuts the socket(s) of one request down at the deadline, whatever phase it is in.
+
+    Socket timeouts restart on every received byte, so they cannot bound a server that drips its
+    TLS handshake, headers or body. We keep a duplicate of each socket (TLS wrapping replaces the
+    original object) and shut the connection down from a timer thread.
+    """
+
+    def __init__(self, deadline):
+        self.expired = False
+        self._sockets = []
+        self._lock = threading.Lock()
+        self._timer = threading.Timer(max(0.0, deadline - time.monotonic()), self._expire)
+        self._timer.daemon = True
+
+    def __enter__(self):
+        self._timer.start()
+        return self
+
+    def __exit__(self, *exc):
+        self._timer.cancel()
+        with self._lock:
+            for sock in self._sockets:
+                sock.close()
+            self._sockets.clear()
+
+    def watch(self, sock):
+        with self._lock:
+            self._sockets.append(sock.dup())
+            if self.expired:
+                self._shutdown()
+
+    def check(self):
+        if self.expired:
+            raise FetchError('deadline exceeded')
+
+    def _expire(self):
+        with self._lock:
+            self.expired = True
+            self._shutdown()
+
+    def _shutdown(self):
+        for sock in self._sockets:
+            try:
+                sock.shutdown(socket.SHUT_RDWR)
+            except OSError:   # already closed by the peer
+                pass
+
+
+def _watched_pool(pool_class, connection_class, watchdog):
+    class Connection(connection_class):
+        def _new_conn(self):
+            sock = super()._new_conn()
+            watchdog.watch(sock)
+            return sock
+
+    return type(pool_class.__name__, (pool_class,), {'ConnectionCls': Connection})
+
+
 class _PinnedAdapter(HTTPAdapter):
     """Connects to the pinned IP but verifies the TLS certificate against the real hostname."""
 
-    def __init__(self, host):
+    def __init__(self, host, watchdog=None):
         self._host = host
+        self._watchdog = watchdog
         super().__init__(max_retries=0)
 
     def init_poolmanager(self, connections, maxsize, block=False, **pool_kwargs):
         pool_kwargs['server_hostname'] = self._host
         pool_kwargs['assert_hostname'] = self._host
         super().init_poolmanager(connections, maxsize, block=block, **pool_kwargs)
+        if self._watchdog:
+            self.poolmanager.pool_classes_by_scheme = {
+                'http': _watched_pool(HTTPConnectionPool, HTTPConnection, self._watchdog),
+                'https': _watched_pool(HTTPSConnectionPool, HTTPSConnection, self._watchdog),
+            }
 
 
 def _pinned_url(target):
@@ -194,13 +300,13 @@ class _Response:
     close: object
 
 
-def _open(target, timeout):
+def _open(target, timeout, watchdog=None):
     """Send one GET to the pinned address and return a streaming _Response."""
     session = requests.Session()
     session.trust_env = False           # no proxy, .netrc or CA overrides from the environment
     session.cookies.clear()
-    session.mount('https://', _PinnedAdapter(target.host))
-    session.mount('http://', _PinnedAdapter(target.host))
+    session.mount('https://', _PinnedAdapter(target.host, watchdog))
+    session.mount('http://', _PinnedAdapter(target.host, watchdog))
     host_header = target.host + (f':{target.port}' if target.port else '')
     headers = {'Host': host_header, 'User-Agent': USER_AGENT, 'Accept-Encoding': 'identity',
                'Accept': 'text/html,application/xhtml+xml,image/*;q=0.8'}
@@ -216,7 +322,7 @@ def _open(target, timeout):
         session.close()
 
     return _Response(response.status_code, {k.lower(): v for k, v in response.headers.items()},
-                     lambda n: response.raw.read(n, decode_content=False), close)
+                     lambda n: response.raw.read1(n, decode_content=False), close)   # read1: never waits for n bytes
 
 
 def _get(url, allowed_types, max_bytes, deadline, stop_at_head=False, truncate=False):
@@ -227,39 +333,51 @@ def _get(url, allowed_types, max_bytes, deadline, stop_at_head=False, truncate=F
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             raise FetchError('deadline exceeded')
-        try:
-            response = _open(target, (min(CONNECT_TIMEOUT, remaining), min(READ_TIMEOUT, remaining)))
-        except FetchError:
-            raise
-        except Exception as exc:   # requests/urllib3/socket/ssl errors: all just "failed"
-            raise FetchError(f'request failed: {type(exc).__name__}') from exc
-        try:
-            if response.status in (301, 302, 303, 307, 308):
-                location = response.headers.get('location')
-                if not location:
-                    raise FetchError('redirect without location')
-                if hop == MAX_REDIRECTS:
-                    raise FetchError('too many redirects')
-                current = urljoin(target.url, location.strip())
-                continue
-            if response.status in BLOCKED_STATUS:
-                raise Blocked(f'refused with status {response.status}')
-            if response.status != 200:
-                raise FetchError(f'status {response.status}')
-            ctype = response.headers.get('content-type', '').split(';')[0].strip().lower()
-            if ctype not in allowed_types:
-                raise FetchError('content type not accepted')
-            if response.headers.get('content-encoding', 'identity').strip().lower() not in ('', 'identity'):
-                raise FetchError('compressed body refused')
-            declared = response.headers.get('content-length', '')
-            if not truncate and declared.isdigit() and int(declared) > max_bytes:
-                raise FetchError('body too large')
-            return target.url, _read_body(response, max_bytes, deadline, stop_at_head, truncate)
-        finally:
+        with _Watchdog(deadline) as watchdog:
             try:
-                response.close()
-            except Exception:   # closing must never mask the real outcome
-                logger.debug('closing a link-preview response failed', exc_info=True)
+                response = _open(target, (min(CONNECT_TIMEOUT, remaining), min(READ_TIMEOUT, remaining)),
+                                 watchdog)
+            except Exception as exc:   # requests/urllib3/socket/ssl errors: all just "failed"
+                watchdog.check()
+                raise FetchError(f'request failed: {type(exc).__name__}') from exc
+            try:
+                watchdog.check()   # a cut connection can look like the end of the headers
+                if response.status in (301, 302, 303, 307, 308):
+                    location = response.headers.get('location')
+                    if not location:
+                        raise FetchError('redirect without location')
+                    if hop == MAX_REDIRECTS:
+                        raise FetchError('too many redirects')
+                    current = urljoin(target.url, location.strip())
+                    continue
+                if response.status in BLOCKED_STATUS:
+                    raise Blocked(f'refused with status {response.status}')
+                if response.status in (404, 410):
+                    raise Gone(f'status {response.status}')
+                if response.status != 200:
+                    raise FetchError(f'status {response.status}')
+                ctype = response.headers.get('content-type', '').split(';')[0].strip().lower()
+                if ctype not in allowed_types:
+                    raise FetchError('content type not accepted')
+                if response.headers.get('content-encoding', 'identity').strip().lower() not in ('', 'identity'):
+                    raise FetchError('compressed body refused')
+                declared = response.headers.get('content-length', '')
+                if not truncate and declared.isdigit() and int(declared) > max_bytes:
+                    raise FetchError('body too large')
+                try:
+                    data = _read_body(response, max_bytes, deadline, stop_at_head, truncate)
+                except FetchError:
+                    raise
+                except Exception as exc:
+                    watchdog.check()
+                    raise FetchError(f'read failed: {type(exc).__name__}') from exc
+                watchdog.check()   # nor may it look like the end of the body
+                return target.url, data
+            finally:
+                try:
+                    response.close()
+                except Exception:   # closing must never mask the real outcome
+                    logger.debug('closing a link-preview response failed', exc_info=True)
     raise FetchError('too many redirects')
 
 
@@ -328,9 +446,10 @@ def _decode(body, content_type_header=''):
     if match:
         charset = match.group(1).decode('ascii', 'ignore')
     try:
-        return body.decode(charset, errors='replace')
+        charset = codecs.lookup(charset).name
     except LookupError:
-        return body.decode('utf-8', errors='replace')
+        charset = 'utf-8'
+    return body.decode(charset if charset in _CHARSETS else 'utf-8', errors='replace')
 
 
 def parse_metadata(body):
@@ -361,7 +480,7 @@ def fetch_preview(url):
         title, description, site_name, image_ref = parse_metadata(body)
         result = PreviewResult('ok', final_url[:MAX_URL], title, description, site_name)
     except FetchError as exc:
-        return PreviewResult(exc.status, error=str(exc))
+        return PreviewResult(exc.status, error=str(exc), gone=getattr(exc, 'gone', False))
     except Exception:
         logger.exception('Unexpected link-preview failure')
         return PreviewResult('failed', error='unexpected error')

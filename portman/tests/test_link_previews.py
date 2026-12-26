@@ -5,6 +5,7 @@ import tempfile
 from unittest import mock
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import connection
@@ -37,6 +38,7 @@ class Normalise(SimpleTestCase):
 
 class PreviewBase(TestCase):
     def setUp(self):
+        cache.clear()   # the per-user new-URL limit
         self.user = User.objects.create_user('jane-doe', 'jane@example.com', PW)
         self.profile = self.user.profile
 
@@ -86,10 +88,10 @@ class RefreshRow(PreviewBase):
         return link_fetch.PreviewResult(**base)
 
     def refresh(self, row, result):
+        m.LinkPreview.objects.filter(pk=row.pk).update(next_refresh_at=None)   # make it due again
         with mock.patch.object(link_fetch, 'fetch_preview', return_value=result):
             lp.refresh_row(row)
-        row.refresh_from_db()
-        return row
+        return m.LinkPreview.objects.get(pk=row.pk)
 
     def test_success_stores_metadata_and_schedules_next_refresh(self):
         row = self.refresh(self.row(), self.result())
@@ -267,6 +269,10 @@ class Requeue(PreviewBase):
 
 
 class DueAndPurge(PreviewBase):
+    def reference(self, *rows):
+        m.CustomLink.objects.bulk_create(
+            [m.CustomLink(profile=self.profile, label='x', url=r.url) for r in rows])
+
     def test_due_order_pending_first_then_stale_and_skips_backed_off(self):
         now = timezone.now()
         day = datetime.timedelta(days=1)
@@ -275,6 +281,7 @@ class DueAndPurge(PreviewBase):
         pending = self.row('https://pending.example/')
         retry = self.row('https://retry.example/', status='failed', next_refresh_at=now - day)
         backoff = self.row('https://backoff.example/', status='failed', next_refresh_at=now + day)
+        self.reference(stale, fresh, pending, retry, backoff)
         due = list(lp.due_rows(10, now))
         self.assertEqual(due[0], pending)
         self.assertCountEqual(due[1:], [stale, retry])
@@ -292,7 +299,7 @@ class DueAndPurge(PreviewBase):
         gone = self.row('https://gone.example/', last_seen_at=old)
         gone.image.save('x.webp', images.make_preview_thumbnail(make_image('PNG')), save=True)
         name, storage = gone.image.name, gone.image.storage
-        recent = self.row('https://recent.example/', last_seen_at=now - datetime.timedelta(days=5))
+        recent = self.row('https://recent.example/', last_seen_at=now - datetime.timedelta(hours=5))
         with self.captureOnCommitCallbacks(execute=True):
             deleted = lp.purge_unused(now)
         self.assertEqual(deleted, 1)
@@ -305,6 +312,10 @@ class DueAndPurge(PreviewBase):
 
 
 class CommandTests(PreviewBase):
+    def reference(self):
+        m.CustomLink.objects.bulk_create(
+            [m.CustomLink(profile=self.profile, label='x', url=r.url) for r in m.LinkPreview.objects.all()])
+
     def run_cmd(self, *args):
         out = io.StringIO()
         call_command('refresh_link_previews', *args, stdout=out)
@@ -315,6 +326,7 @@ class CommandTests(PreviewBase):
         for i in range(3):
             self.row(f'https://p{i}.example/')
         stale = self.row('https://stale.example/', status='ok', next_refresh_at=now - datetime.timedelta(days=1))
+        self.reference()
         seen = []
         with mock.patch.object(lp, 'refresh_row', side_effect=lambda r: seen.append(r.url)):
             out = self.run_cmd('--limit', '3', '--no-purge')
@@ -324,6 +336,7 @@ class CommandTests(PreviewBase):
 
     def test_default_run_also_purges_and_survives_errors(self):
         self.row('https://a.example/')
+        self.reference()
         with mock.patch.object(lp, 'refresh_row', side_effect=RuntimeError('x')), \
                 mock.patch.object(lp, 'purge_unused', return_value=2) as purge:
             out = self.run_cmd()
@@ -332,6 +345,7 @@ class CommandTests(PreviewBase):
 
     def test_command_backoff_end_to_end(self):
         row = self.row('https://down.example/')
+        self.reference()
         with mock.patch.object(link_fetch, 'fetch_preview', return_value=link_fetch.PreviewResult('failed')):
             self.run_cmd('--no-purge')
             row.refresh_from_db()

@@ -1,4 +1,5 @@
 from django.contrib.auth.models import User
+from django.core.signals import request_finished
 from django.db import transaction
 from django.db.models.signals import post_delete, post_save
 from django.dispatch import receiver
@@ -43,3 +44,9 @@ def queue_link_previews(sender, instance, created, raw=False, update_fields=None
     """A saved URL gets a pending preview row now and is fetched in the background after commit."""
     if not raw:
         link_previews.on_saved(instance, update_fields)
+
+
+@receiver(request_finished)
+def maintain_link_previews(sender, **kwargs):
+    """Hourly at most: refresh stale previews and purge unused ones, in the background pool."""
+    link_previews.maybe_maintain()
