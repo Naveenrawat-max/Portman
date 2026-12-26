@@ -12,7 +12,9 @@ def find_user(identifier):
     identifier = (identifier or '').strip()
     if not identifier:
         return None
-    by_name = User.objects.filter(username__iexact=identifier).first()
+    # Exact spelling first: legacy 'Bob' and 'bob' can both exist.
+    by_name = (User.objects.filter(username=identifier).first()
+               or User.objects.filter(username__iexact=identifier).order_by('pk').first())
     if by_name:
         return by_name
     # Legacy data may hold duplicate emails: prefer an active, verified account.

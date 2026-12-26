@@ -7,6 +7,7 @@ from django.utils import timezone
 from ..models import ShareLink
 
 MAX_ACTIVE_LINKS = 20
+MAX_CUSTOM_EXPIRY = datetime.timedelta(days=5 * 365)
 PRESETS = {
     '24h': datetime.timedelta(hours=24),
     '7d': datetime.timedelta(days=7),
@@ -27,6 +28,8 @@ def expiry_from_choice(choice, custom_date, now):
             raise ValueError('Pick a date.')
         if custom_date <= timezone.localdate(now):
             raise ValueError('The date must be in the future.')
+        if custom_date > timezone.localdate(now) + MAX_CUSTOM_EXPIRY:
+            raise ValueError('Choose a date within the next 5 years, or pick Never.')
         # Last second of the day = next local midnight minus 1s; subtracting on an aware value
         # (UTC arithmetic) is correct even when a DST change falls around midnight.
         next_midnight = datetime.datetime.combine(custom_date + datetime.timedelta(days=1), datetime.time.min)
@@ -48,7 +51,7 @@ def match_key(profile, supplied):
         return None
     candidate = supplied.encode('utf-8')
     found = None
-    for link in profile.share_links.all():  # compare every link: no early exit
+    for link in profile.share_links.filter(active=True):  # compare every link: no early exit
         if hmac.compare_digest(link.key.encode('utf-8'), candidate):
             found = link
     return found

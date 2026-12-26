@@ -2,6 +2,7 @@
 import segno
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -10,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from .services.profiles import get_user_profile
 from .forms_share import ExpiryForm
-from .models import ShareLink
+from .models import Profile, ShareLink
 from .services import sharing
 
 
@@ -57,13 +58,17 @@ def share_create(request):
     if profile.locked_by_admin:
         messages.error(request, 'This profile was hidden after a review, so links cannot be created.')
         return redirect('share')
-    if sharing.active_count(profile) >= sharing.MAX_ACTIVE_LINKS:
-        messages.error(request, f'You can have at most {sharing.MAX_ACTIVE_LINKS} active links. Turn one off first.')
-        return redirect('share')
     expires_at, ok = _expiry_or_message(request)
-    if ok:
+    if not ok:
+        return redirect('share')
+    with transaction.atomic():
+        # Lock the profile row so parallel requests cannot all pass the count check.
+        Profile.objects.select_for_update().get(pk=profile.pk)
+        if sharing.active_count(profile) >= sharing.MAX_ACTIVE_LINKS:
+            messages.error(request, f'You can have at most {sharing.MAX_ACTIVE_LINKS} active links. Turn one off first.')
+            return redirect('share')
         sharing.create_link(profile, expires_at)
-        messages.success(request, 'Share link created.')
+    messages.success(request, 'Share link created.')
     return redirect('share')
 
 

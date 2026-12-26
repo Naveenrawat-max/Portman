@@ -254,6 +254,7 @@ class ProfileView(models.Model):
     class Meta:
         constraints = [models.UniqueConstraint(
             fields=['profile', 'day', 'visitor_hash'], name='unique_profile_view_per_day')]
+        indexes = [models.Index(fields=['created_at'], name='profileview_created_idx')]  # hourly purge
 
 
 class DailyViewCount(models.Model):

@@ -60,7 +60,8 @@ class UploadViewTests(BuilderBase):
         self.client.post(reverse('add_project_image'), {
             'project': project.pk, 'image': SimpleUploadedFile('a.jpg', make_image(), 'image/jpeg')})
         img = project.images.get()
-        with mock.patch.object(FileSystemStorage, 'delete', autospec=True) as delete:
+        with mock.patch.object(FileSystemStorage, 'delete', autospec=True) as delete, \
+                self.captureOnCommitCallbacks(execute=True):
             self.client.post(reverse('delete_project_image', args=[img.pk]))
         self.assertEqual(delete.call_count, 1)
 

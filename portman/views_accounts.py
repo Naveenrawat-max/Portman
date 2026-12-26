@@ -1,6 +1,8 @@
 """Sign-up, email verification, login, password reset and account deletion."""
 import logging
+from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.contrib.auth import views as auth_views
@@ -84,6 +86,10 @@ def verify_email(request, token):
     return redirect('login')
 
 
+RESEND_PER_ADDRESS = 3
+RESEND_WINDOW = 3600
+
+
 class ResendVerificationView(RateLimitedMixin, FormView):
     rate_key = 'verify-resend'
     form_class = ResendVerificationForm
@@ -91,8 +97,12 @@ class ResendVerificationView(RateLimitedMixin, FormView):
 
     def form_valid(self, form):
         # Same answer whether or not the address exists, so it cannot be probed.
-        user = User.objects.filter(email__iexact=form.cleaned_data['email']).first()
-        if user and accounts.is_unverified(user):
+        email = form.cleaned_data['email']
+        user = User.objects.filter(email__iexact=email).first()
+        # At most a few mails an hour to one address, however many IPs ask (same answer either way).
+        within_limit = ratelimit.hit_identifier(
+            'verify-mail', email, RESEND_PER_ADDRESS, RESEND_WINDOW)
+        if user and within_limit and accounts.is_unverified(user):
             try:
                 verification.send_verification_email(user)
             except Exception:
@@ -123,6 +133,12 @@ class PasswordResetView(RateLimitedMixin, auth_views.PasswordResetView):
     email_template_name = 'registration/password_reset_email.txt'
     subject_template_name = 'registration/password_reset_subject.txt'
     success_url = reverse_lazy('password_reset_done')
+
+    def form_valid(self, form):
+        # Links in mail come from SITE_URL, never from the request's Host header.
+        site = urlsplit(settings.SITE_URL)
+        self.extra_email_context = {'protocol': site.scheme, 'domain': site.netloc}
+        return super().form_valid(form)
 
 
 @login_required

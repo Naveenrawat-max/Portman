@@ -15,6 +15,7 @@ from .services import moderation
 class ProfileInline(admin.StackedInline):
     model = Profile  # Model to inline
     can_delete = False  # Prevent deletion from inline view
+    readonly_fields = ('suspended',)
     verbose_name_plural = "Profile"  # Plural name for the inline
 
 # Skill Inline admin allows editing of the Skill model within the User admin page
@@ -64,8 +65,6 @@ class CustomUserAdmin(UserAdmin):  # Extend UserAdmin properly
         # A profile is created automatically with the user; the inline on the add page would
         # try to insert a second one.
         return self.inlines if obj else ()
-    list_display = UserAdmin.list_display + ('email', 'first_name', 'last_name')  # Example customization
-    list_filter = UserAdmin.list_filter + ('is_staff', 'is_superuser')  # Example customization
     search_fields = UserAdmin.search_fields + ('email',)
 
 
@@ -78,6 +77,8 @@ admin.site.register(User, CustomUserAdmin)
 class ProfileAdmin(admin.ModelAdmin):
     list_display = ('username', 'user', 'visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
     list_filter = ('visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
+    # Ticking this box would not deactivate the user; use the suspend and unsuspend actions.
+    readonly_fields = ('suspended',)
     actions = ['hide_profiles', 'unlock_profiles', 'suspend_accounts', 'unsuspend_accounts']
 
     @admin.action(permissions=['change'], description='Hide selected profiles and lock them')

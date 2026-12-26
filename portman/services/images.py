@@ -15,6 +15,8 @@ FORMATS = {
     'PNG': ('png', {'optimize': True}),
     'WEBP': ('webp', {'quality': 85}),
 }
+# Only these decoders ever run: Pillow would otherwise try every format it knows (EPS, TIFF ...).
+ALLOWED_FORMATS = tuple(FORMATS)
 INVALID = 'Upload a valid JPG, PNG or WebP image (max 5 MB).'
 
 
@@ -28,12 +30,12 @@ def _read(upload):
 def _open_verified(data):
     """Return (format, decoded image) or raise ValidationError."""
     try:
-        probe = Image.open(io.BytesIO(data))
+        probe = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
         fmt = probe.format
         if probe.width * probe.height > MAX_PIXELS:
             raise ValidationError('Image dimensions are too large.', code='image_pixels')
         probe.verify()
-        img = Image.open(io.BytesIO(data))
+        img = Image.open(io.BytesIO(data), formats=ALLOWED_FORMATS)
         if img.width * img.height > MAX_PIXELS:
             raise ValidationError('Image dimensions are too large.', code='image_pixels')
         img.load()

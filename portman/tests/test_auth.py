@@ -388,12 +388,20 @@ class DeleteAccountTests(AuthTestCase):
         user.profile.profile_picture.save('me.png', SimpleUploadedFile('me.png', b'img'), save=True)
         path = user.profile.profile_picture.path
         from portman.services.accounts import delete_account
+        from portman.models import Project, ProjectImage
+        project = Project.objects.create(profile=user.profile, title='t', description='d',
+                                         tools_used='x', start_date=timezone.localdate())
+        image = ProjectImage.objects.create(
+            project=project, image=SimpleUploadedFile('p.png', b'img', 'image/png'))
+        image_path = image.image.path
         with self.captureOnCommitCallbacks(execute=False) as callbacks:
             delete_account(user)
         self.assertTrue(os.path.exists(path))
+        self.assertTrue(os.path.exists(image_path))   # project files also wait for the commit
         for cb in callbacks:
             cb()
         self.assertFalse(os.path.exists(path))
+        self.assertFalse(os.path.exists(image_path))
 
     def test_cannot_delete_another_user(self):
         victim = self.make_user('victim', 'v@example.com')

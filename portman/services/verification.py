@@ -3,6 +3,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core import signing
 from django.core.mail import send_mail
+from django.db import transaction
 from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import timezone
@@ -50,6 +51,7 @@ def send_verification_email(user):
     )
 
 
+@transaction.atomic
 def mark_verified(user):
     profile = user.profile
     if not profile.suspended:   # a suspension by an admin must survive verification

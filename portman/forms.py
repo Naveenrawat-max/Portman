@@ -1,3 +1,5 @@
+import unicodedata
+
 from django import forms
 from .models import Profile, Report
 from django.contrib.auth.models import User
@@ -31,6 +33,15 @@ class SignUpForm(forms.Form):
         attrs={'class': INPUT_CLASS, 'autocomplete': 'new-password'}))
     accept_terms = forms.BooleanField(
         error_messages={'required': 'You must accept the Terms and Privacy Policy.'})
+
+    def clean_name(self):
+        # The name is greeted in the verification email, so it must not carry links or markup.
+        name = self.cleaned_data['name'].strip()
+        if (not name or any(ch in name for ch in '/\\:@<>') or
+                any(unicodedata.category(ch).startswith('C') for ch in name)):
+            raise forms.ValidationError(
+                'Use your name without links, @, slashes or special characters.')
+        return name
 
     def clean_username(self):
         username = self.cleaned_data['username'].strip().lower()

@@ -283,7 +283,8 @@ class ProjectImageTests(BuilderBase):
         self.upload()
         img = self.project.images.get()
         path = img.image.path
-        self.client.post(reverse('delete_project_image', args=[img.pk]))
+        with self.captureOnCommitCallbacks(execute=True):
+            self.client.post(reverse('delete_project_image', args=[img.pk]))
         self.assertFalse(m.ProjectImage.objects.exists())
         import os
         self.assertFalse(os.path.exists(path))

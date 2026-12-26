@@ -1,4 +1,6 @@
 """Admin moderation actions: hide and lock a profile, suspend and unsuspend an account."""
+from django.db import transaction
+
 from portman.models import Profile
 
 
@@ -12,6 +14,7 @@ def unlock_profile(profile):
     Profile.objects.filter(pk=profile.pk).update(locked_by_admin=False)
 
 
+@transaction.atomic
 def suspend_user(user):
     user.is_active = False
     user.save(update_fields=['is_active'])
@@ -19,6 +22,7 @@ def suspend_user(user):
     user.profile.suspended = True   # keep a cached profile in step
 
 
+@transaction.atomic
 def unsuspend_user(user):
     """Lift the suspension. Activates only a verified account; an unverified one still has to
     verify its email first. Returns True when the account is now active."""

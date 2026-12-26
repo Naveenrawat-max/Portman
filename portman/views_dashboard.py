@@ -5,6 +5,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.http import HttpResponseBadRequest
 from django.utils import timezone
+from django.views.decorators.cache import never_cache
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -13,8 +14,11 @@ from .services.profiles import get_user_profile
 from .forms_builder import ProfileEditForm
 from .models import Profile, Project, ProjectImage
 from .sections import BY_KEY, SECTIONS
-from .services import completeness, ordering, views_counter
+from .services import completeness, ordering, ratelimit, views_counter
 from .services.images import process_image
+
+UPLOAD_LIMIT = 30      # project images per user per hour
+UPLOAD_WINDOW = 3600
 
 
 def _profile(request):
@@ -36,6 +40,7 @@ def _items(section, profile):
 
 
 @login_required
+@never_cache
 def dashboard(request):
     profile = _profile(request)
     now = timezone.now()
@@ -74,6 +79,7 @@ def set_visibility(request):
 
 # --- Profile details --------------------------------------------------------
 @login_required
+@never_cache
 @require_http_methods(['GET', 'POST'])
 def edit_profile(request):
     profile = _profile(request)
@@ -95,6 +101,9 @@ def edit_profile(request):
                 transaction.on_commit(lambda: storage.delete(old_picture))
         messages.success(request, 'Profile updated.')
         return redirect('dashboard')
+    if request.method == 'POST':
+        # An invalid form still assigned the uploaded picture to the instance; show the saved one.
+        profile.refresh_from_db()
     return render(request, 'dashboard/profile_form.html', {'form': form, 'profile': profile})
 
 
@@ -173,6 +182,9 @@ def section_move(request, key, pk):
 @require_POST
 def add_project_image(request):
     profile = _profile(request)
+    if not ratelimit.hit_user(request.user.pk, 'image_upload', UPLOAD_LIMIT, UPLOAD_WINDOW):
+        messages.error(request, 'Too many uploads. Try again in an hour.')
+        return redirect('dashboard')
     project = get_object_or_404(Project, pk=_int_or_none(request.POST.get('project')), profile=profile)
     upload = request.FILES.get('image')
     try:
@@ -184,7 +196,7 @@ def add_project_image(request):
         messages.error(request, ' '.join(exc.messages))
         return redirect('dashboard')
     ProjectImage.objects.create(
-        project=project, image=image, caption=request.POST.get('caption', '')[:200],
+        project=project, image=image, caption=request.POST.get('caption', '').replace('\x00', '')[:200],
         position=ordering.next_position(project.images.all()))
     messages.success(request, 'Image added.')
     return redirect('dashboard')
