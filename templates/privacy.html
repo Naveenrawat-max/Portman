@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Privacy - Portman{% endblock %}
+{% block content %}
+<div class="max-w-3xl mx-auto px-4 pt-28 pb-16 text-gray-200 space-y-4">
+    <h1 class="text-3xl font-bold text-cyan-400 glow-text mb-2">Privacy</h1>
+    <p>Portman is a personal, non-commercial platform where people publish an online portfolio. It is run by one person. This page explains in plain language what we keep and why.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">What we collect</h2>
+    <ul class="list-disc pl-6 space-y-1">
+        <li><strong>Account details:</strong> your username, email address, a hashed password, and the time you accepted these terms.</li>
+        <li><strong>Portfolio content you enter:</strong> name, headline, bio, location, links, work experience, projects, education, skills, certifications, photos, and optionally a phone number and salary expectations.</li>
+        <li><strong>Share links and reports:</strong> the links you create, and reports other people send about a profile.</li>
+        <li><strong>View counts:</strong> how many unique visitors opened your profile each day. To count visitors once, we keep a one-way scrambled fingerprint of the visitor for 24 hours, then delete it. Only the daily total is kept. Bots, previews and your own visits are not counted.</li>
+        <li><strong>Technical data:</strong> visitor IP addresses are used briefly for abuse protection (limiting repeated sign-in or form attempts). They are held in a short-lived cache and may appear in server logs.</li>
+    </ul>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Why we use it</h2>
+    <ul class="list-disc pl-6 space-y-1">
+        <li>To run your account and show your portfolio as you choose (Open, Hidden, or via a share link).</li>
+        <li>To send you emails you need: verification, password reset and security notices.</li>
+        <li>To keep the service safe: rate limiting, handling reports, and suspending abuse.</li>
+        <li>To show you how many people viewed your portfolio.</li>
+    </ul>
+
+    <h2 class="text-xl font-semibold text-white pt-4">What is public</h2>
+    <p>Your email address and phone number are never shown on your public page. Your phone number and email appear in a PDF only if you tick them when you export it. Everything else you put in your portfolio is visible to anyone who can open it. Hidden profiles show only a blurred photo and headline to visitors without a share link.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">We do not sell your data</h2>
+    <p>We do not sell, rent or share your data for advertising. There are no advertising or analytics trackers. Data is processed only by the hosting, database and email providers that run the service.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Cookies</h2>
+    <p>We use only essential cookies: one to keep you signed in and one to protect forms against forgery. We do not use tracking or advertising cookies.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Your rights</h2>
+    <ul class="list-disc pl-6 space-y-1">
+        <li><strong>Access and export:</strong> download all your data as a file from Account settings.</li>
+        <li><strong>Correction:</strong> edit your details at any time from the dashboard.</li>
+        <li><strong>Deletion:</strong> delete your account from the dashboard; your profile and content are removed. Backups held by the hosting provider expire on their normal schedule.</li>
+        <li><strong>Objection and complaints:</strong> you may object to processing, or complain to your local data protection authority.</li>
+    </ul>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Contact</h2>
+    <p>For questions or data requests, contact the site administrator{% if CONTACT_EMAIL %} at <a class="text-cyan-400 hover:text-cyan-300" href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>{% endif %}.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,51 @@
+{% if key == 'skills' or key == 'tools' %}
+<ul class="flex flex-wrap gap-2">
+    {% for i in items %}<li class="px-3 py-1 rounded-full bg-cyan-500/20 text-cyan-200 text-sm">{{ i.name }}{% if key == 'skills' %} <span class="text-cyan-400/70">({{ i.level }})</span>{% endif %}</li>{% endfor %}
+</ul>
+{% else %}
+<ul class="space-y-4">
+    {% for i in items %}
+    <li class="glass-card p-4">
+        {% if key == 'work_experiences' %}
+        <p class="text-white font-semibold">{{ i.position }} <span class="text-gray-400 font-normal">at {{ i.company_name }}</span></p>
+        <p class="text-gray-400 text-sm">{{ i.get_employment_type_display }}{% if i.location %} · {{ i.location }}{% endif %} · {{ i.start_date|date:"M Y" }} - {% if i.is_current or not i.end_date %}Present{% else %}{{ i.end_date|date:"M Y" }}{% endif %}</p>
+        {% if i.description %}<p class="text-gray-300 mt-2 whitespace-pre-line">{{ i.description }}</p>{% endif %}
+        {% elif key == 'projects' or key == 'featured_projects' %}
+        <p class="text-white font-semibold">{{ i.title }}{% if i.featured %} <i class="fas fa-star text-yellow-400 text-xs ml-1" title="Featured"></i>{% endif %}</p>
+        {% if i.role %}<p class="text-cyan-400 text-sm">{{ i.role }}</p>{% endif %}
+        <p class="text-gray-300 mt-1 whitespace-pre-line">{{ i.description }}</p>
+        {% if i.tools_used %}<p class="text-gray-400 text-sm mt-1">{{ i.tools_used }}</p>{% endif %}
+        <p class="text-sm mt-2 space-x-4">
+            {% if i.live_url %}<a href="{{ i.live_url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400">Live</a>{% endif %}
+            {% if i.repository_url %}<a href="{{ i.repository_url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400">Code</a>{% endif %}
+        </p>
+        {% if i.images.all %}
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
+            {% for img in i.images.all %}
+            <figure><img src="{{ img.image.url }}" alt="{{ img.caption|default:i.title }}" loading="lazy" class="rounded-lg w-full h-32 object-cover">
+                {% if img.caption %}<figcaption class="text-gray-400 text-xs mt-1">{{ img.caption }}</figcaption>{% endif %}</figure>
+            {% endfor %}
+        </div>
+        {% endif %}
+        {% elif key == 'education' %}
+        <p class="text-white font-semibold">{{ i.degree }}{% if i.field_of_study %}, {{ i.field_of_study }}{% endif %}</p>
+        <p class="text-gray-400 text-sm">{{ i.school_name }} · {{ i.start_date }} - {{ i.end_date }}</p>
+        {% if i.description %}<p class="text-gray-300 mt-2 whitespace-pre-line">{{ i.description }}</p>{% endif %}
+        {% elif key == 'certifications' %}
+        <p class="text-white font-semibold">{{ i.title }}</p>
+        <p class="text-gray-400 text-sm">{{ i.organization }} · {{ i.issue_date|date:"M Y" }}{% if i.expiration_date %} - {{ i.expiration_date|date:"M Y" }}{% endif %}</p>
+        {% if i.credential_url %}<a href="{{ i.credential_url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400 text-sm">View credential</a>{% endif %}
+        {% elif key == 'publications' %}
+        <p class="text-white font-semibold">{{ i.title }}</p>
+        <p class="text-gray-400 text-sm">{{ i.publication_date|date:"M Y" }}</p>
+        {% if i.description %}<p class="text-gray-300 mt-1 whitespace-pre-line">{{ i.description }}</p>{% endif %}
+        {% if i.link %}<a href="{{ i.link }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400 text-sm">Read</a>{% endif %}
+        {% elif key == 'achievements' %}
+        <p class="text-white font-semibold">{{ i.title }}</p>
+        <p class="text-gray-400 text-sm">{{ i.date|date:"M Y" }}</p>
+        {% if i.description %}<p class="text-gray-300 mt-1 whitespace-pre-line">{{ i.description }}</p>{% endif %}
+        {% endif %}
+    </li>
+    {% endfor %}
+</ul>
+{% endif %}

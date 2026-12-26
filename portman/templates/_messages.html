@@ -1,0 +1,3 @@
+{% if messages %}{% for m in messages %}
+<div class="glass p-3 text-sm {% if m.tags == 'error' %}text-red-300{% else %}text-cyan-300{% endif %}" role="status">{{ m }}</div>
+{% endfor %}{% endif %}

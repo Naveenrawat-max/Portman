@@ -1,11 +1,13 @@
-from django.contrib import admin
-from django.contrib import admin
+from django.contrib import admin, messages
+from django.core.exceptions import ValidationError
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import User
 from .models import (
-    Profile, WorkExperience, Skill, Certification, Project, 
-    Achievement, Endorsement, Publication, ToolTechnology,Education
+    Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
+    Achievement, Publication, ToolTechnology, Education
 )
+from .services import moderation
 
 # Inline editing for related models
 
@@ -13,6 +15,7 @@ from .models import (
 class ProfileInline(admin.StackedInline):
     model = Profile  # Model to inline
     can_delete = False  # Prevent deletion from inline view
+    readonly_fields = ('suspended',)
     verbose_name_plural = "Profile"  # Plural name for the inline
 
 # Skill Inline admin allows editing of the Skill model within the User admin page
@@ -44,10 +47,24 @@ class ProjectInline(admin.StackedInline):
     extra = 1  # Display 1 extra row for adding new projects
     verbose_name_plural = "Projects"  # Plural name for the inline
 
+class UniqueEmailUserChangeForm(UserChangeForm):
+    """The database refuses duplicate emails; say so in the form instead of a 500."""
+
+    def clean_email(self):
+        email = self.cleaned_data.get('email', '')
+        if email and User.objects.filter(email__iexact=email).exclude(pk=self.instance.pk).exists():
+            raise ValidationError('Another account already uses this email address.')
+        return email
+
+
 class CustomUserAdmin(UserAdmin):  # Extend UserAdmin properly
+    form = UniqueEmailUserChangeForm
     inlines = (ProfileInline,)
-    list_display = UserAdmin.list_display + ('email', 'first_name', 'last_name')  # Example customization
-    list_filter = UserAdmin.list_filter + ('is_staff', 'is_superuser')  # Example customization
+
+    def get_inlines(self, request, obj):
+        # A profile is created automatically with the user; the inline on the add page would
+        # try to insert a second one.
+        return self.inlines if obj else ()
     search_fields = UserAdmin.search_fields + ('email',)
 
 
@@ -58,8 +75,39 @@ admin.site.register(User, CustomUserAdmin)
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'bio', 'website', 'linkedin', 'github')
-    search_fields = ('user__username', 'bio')
+    list_display = ('username', 'user', 'visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
+    list_filter = ('visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
+    # Ticking this box would not deactivate the user; use the suspend and unsuspend actions.
+    readonly_fields = ('suspended',)
+    actions = ['hide_profiles', 'unlock_profiles', 'suspend_accounts', 'unsuspend_accounts']
+
+    @admin.action(permissions=['change'], description='Hide selected profiles and lock them')
+    def hide_profiles(self, request, queryset):
+        for profile in queryset:
+            moderation.hide_profile(profile)
+        self.message_user(request, f'Hid and locked {queryset.count()} profile(s).')
+
+    @admin.action(permissions=['change'], description='Unlock selected profiles (owner may reopen)')
+    def unlock_profiles(self, request, queryset):
+        for profile in queryset:
+            moderation.unlock_profile(profile)
+        self.message_user(request, f'Unlocked {queryset.count()} profile(s).')
+
+    @admin.action(permissions=['change'], description='Suspend the accounts of selected profiles')
+    def suspend_accounts(self, request, queryset):
+        for profile in queryset.select_related('user'):
+            moderation.suspend_user(profile.user)
+        self.message_user(request, f'Suspended {queryset.count()} account(s).')
+
+    @admin.action(permissions=['change'], description='Unsuspend the accounts of selected profiles')
+    def unsuspend_accounts(self, request, queryset):
+        done = sum(moderation.unsuspend_user(p.user) for p in queryset.select_related('user'))
+        skipped = queryset.count() - done
+        self.message_user(request, f'Unsuspended {done} account(s).')
+        if skipped:
+            self.message_user(request, f'{skipped} account(s) skipped: email never verified.',
+                              messages.WARNING)
+    search_fields = ('username', 'user__username', 'user__email', 'bio')
     inlines = [WorkExperienceInline, SkillInline, CertificationInline, ProjectInline, EducationInline]
 
 
@@ -78,7 +126,7 @@ class SkillAdmin(admin.ModelAdmin):
 @admin.register(Education)
 class EducationAdmin(admin.ModelAdmin):
     list_display = ('school_name', 'degree', 'start_date', 'end_date', 'user_profile')
-    search_fields = ('school_name', 'degree', 'profile__user__username')
+    search_fields = ('school_name', 'degree', 'user_profile__user__username')
     list_filter = ('start_date', 'end_date')
 
 
@@ -100,11 +148,6 @@ class AchievementAdmin(admin.ModelAdmin):
     search_fields = ('title', 'profile__user__username')
     list_filter = ('date',)
 
-@admin.register(Endorsement)
-class EndorsementAdmin(admin.ModelAdmin):
-    list_display = ('endorsed_by', 'skill', 'profile')
-    search_fields = ('endorsed_by', 'skill__name', 'profile__user__username')
-
 @admin.register(Publication)
 class PublicationAdmin(admin.ModelAdmin):
     list_display = ('title', 'publication_date', 'profile')
@@ -116,3 +159,38 @@ class ToolTechnologyAdmin(admin.ModelAdmin):
     list_display = ('name', 'category', 'profile')
     search_fields = ('name', 'category', 'profile__user__username')
     list_filter = ('category',)
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ('profile', 'reason', 'short_details', 'created_at', 'resolved')
+    list_filter = ('resolved', 'reason')
+    search_fields = ('profile__username', 'details')
+    readonly_fields = ('profile', 'reason', 'details', 'created_at')
+    actions = ['mark_resolved', 'hide_reported_profiles', 'suspend_reported_accounts']
+
+    @admin.display(description='Details')
+    def short_details(self, obj):
+        return obj.details[:60]
+
+    @admin.action(permissions=['change'], description='Mark selected reports resolved')
+    def mark_resolved(self, request, queryset):
+        self.message_user(request, f'Resolved {queryset.update(resolved=True)} report(s).')
+
+    @admin.action(permissions=['change'], description='Hide reported profiles and lock them (resolves reports)')
+    def hide_reported_profiles(self, request, queryset):
+        for report in queryset.select_related('profile'):
+            moderation.hide_profile(report.profile)
+        self.message_user(request, f'Hid {queryset.update(resolved=True)} reported profile(s).')
+
+    @admin.action(permissions=['change'], description='Suspend reported accounts (resolves reports)')
+    def suspend_reported_accounts(self, request, queryset):
+        for report in queryset.select_related('profile__user'):
+            moderation.suspend_user(report.profile.user)
+        self.message_user(request, f'Suspended accounts for {queryset.update(resolved=True)} report(s).')
+
+
+@admin.register(UsernameRedirect)
+class UsernameRedirectAdmin(admin.ModelAdmin):
+    list_display = ('old_username', 'profile', 'expires_at')
+    search_fields = ('old_username', 'profile__username')

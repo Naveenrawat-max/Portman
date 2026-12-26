@@ -1,0 +1,15 @@
+{% extends "registration/auth_base.html" %}
+{% block title %}Resend verification{% endblock %}
+{% block auth_title %}Resend verification email{% endblock %}
+{% block auth_body %}
+{% if sent %}
+<p class="text-gray-300">If that address belongs to an account waiting for verification, a new link is on its way.</p>
+<p class="mt-6 text-center text-sm"><a href="{% url 'login' %}" class="text-cyan-300 hover:text-cyan-200">Back to sign in</a></p>
+{% else %}
+<form method="post">
+    {% csrf_token %}
+    {% for field in form %}{% include "registration/_field.html" %}{% endfor %}
+    <button type="submit" class="mt-6 w-full py-3 bg-gradient-to-r glow-text from-cyan-500 to-purple-600 text-white font-medium rounded-lg hover:from-cyan-600 hover:to-purple-700 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all duration-300">Send verification email</button>
+</form>
+{% endif %}
+{% endblock %}

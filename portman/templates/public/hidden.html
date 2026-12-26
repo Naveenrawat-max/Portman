@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Hidden profile - Portman{% endblock %}
+{% block head_extra %}
+{% include 'public/_head.html' with title='Hidden profile - Portman' description=profile.headline|default:'A portfolio on Portman' %}
+{% endblock %}
+{% block content %}
+<div class="max-w-md mx-auto px-4 pt-28 pb-12">
+    {% include '_messages.html' %}
+    {% if access.preview %}{% include 'public/_preview_bar.html' %}{% endif %}
+    <div class="glass p-8 text-center">
+        <div class="relative w-32 h-32 mx-auto mb-6 rounded-full overflow-hidden border-4 border-cyan-400">
+            {% if blurred_photo %}
+            <img src="{{ blurred_photo }}" alt="Blurred profile photo" class="w-full h-full object-cover"
+                 style="filter: blur(20px); transform: scale(1.3);">
+            {% else %}
+            <div class="w-full h-full bg-gray-700 flex items-center justify-center">
+                <i class="fas fa-user text-gray-400 text-5xl"></i>
+            </div>
+            {% endif %}
+        </div>
+        {% if profile.headline %}<p class="text-cyan-400 text-lg mb-3">{{ profile.headline }}</p>{% endif %}
+        <p class="text-white font-semibold"><i class="fas fa-lock mr-2"></i>This profile is hidden</p>
+        {% if access.expired %}
+        <p class="text-yellow-400 text-sm mt-3">This link has expired. Ask the owner for a new one.</p>
+        {% else %}
+        <p class="text-gray-400 text-sm mt-3">The owner has chosen not to show this portfolio publicly.</p>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

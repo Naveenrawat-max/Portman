@@ -1,0 +1,7 @@
+*.sqlite3
+.superpowers/
+__pycache__/
+*.pyc
+.env
+
+staticfiles/

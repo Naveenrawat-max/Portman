@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 import dj_database_url
 from decouple import config
 
@@ -26,9 +27,20 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False  # Set to False in production
+DEBUG = config('DEBUG', default=False, cast=bool)
+TESTING = 'test' in sys.argv
 
-ALLOWED_HOSTS = ['127.0.0.1','.now.sh','portman-jcmz.onrender.com']  # Change this in production
+# Shown on the privacy and terms pages as the place to send data requests.
+CONTACT_EMAIL = config('CONTACT_EMAIL', default='')
+
+# Public base URL used in emails (verification links etc.)
+SITE_URL = config('SITE_URL', default='http://localhost:8000').rstrip('/')
+
+# Exact hosts only: wildcards would let a spoofed Host header shape
+# password-reset links. Add more with the ALLOWED_HOSTS env var (comma-separated).
+ALLOWED_HOSTS = ['127.0.0.1', 'localhost', 'portman-jcmz.onrender.com'] + [
+    h.strip() for h in config('ALLOWED_HOSTS', default='').split(',') if h.strip()
+]
 
 
 # Application definition
@@ -39,8 +51,8 @@ INSTALLED_APPS = [
     'django.contrib.contenttypes',
     'django.contrib.sessions',
     'django.contrib.messages',
+    'django.contrib.humanize',
     'django.contrib.staticfiles',
-    'django_browser_reload',
     'portman',
     'tailwind',
     'theme',
@@ -61,15 +73,12 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',  # must be here
 
-    # 'django_browser_reload.middleware.BrowserReloadMiddleware',
-    
- 
 ]
 
 ROOT_URLCONF = 'Portfolio.urls'
-NPM_BIN_PATH = "C:/Users/acer/AppData/Roaming/npm/npm.cmd"
+# Only needed for `manage.py tailwind ...` in development (e.g. a Windows npm.cmd path).
+NPM_BIN_PATH = config('NPM_BIN_PATH', default='npm')
 
 TEMPLATES = [
     {
@@ -89,19 +98,22 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'Portfolio.wsgi.application'
 
-#---------------------   COOKIES  ----------------
-# Use cookies instead of database for session storage
-SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
+#---------------------   SESSIONS  ----------------
+# Server-side (database) sessions so they can be revoked: password change,
+# suspension or `Session.objects.all().delete()` log users out everywhere.
+# Purge expired rows periodically with `python manage.py clearsessions`.
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+SESSION_COOKIE_AGE = 14 * 24 * 60 * 60   # server-side lifetime: 14 days
 
 # Set a custom session cookie name
 SESSION_COOKIE_NAME = 'user_session'
 
-# Make the session expire when the user logs out
+# Cookie is dropped when the browser closes
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True  
 
 # Security settings
 SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript from accessing cookies
-SESSION_COOKIE_SECURE = False  # Set to True if using HTTPS
+SESSION_COOKIE_SECURE = not (DEBUG or TESTING)
 SESSION_COOKIE_SAMESITE = 'Lax'  # Helps prevent CSRF attacks
 
 
@@ -110,11 +122,13 @@ SESSION_COOKIE_SAMESITE = 'Lax'  # Helps prevent CSRF attacks
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
 # ---------------- DATABASE ----------------
+_db_url = config('POSTGRES_URL', default='sqlite:///db.sqlite3')
 DATABASES = {
     'default': dj_database_url.parse(
-        config('POSTGRES_URL'),
+        _db_url,
         conn_max_age=600,
-        ssl_require=True
+        conn_health_checks=True,   # drop a stale persistent connection instead of failing a request
+        ssl_require=config('DB_SSL_REQUIRE', default=True, cast=bool) and not _db_url.startswith('sqlite'),
     )
 }
 
@@ -162,10 +176,93 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 MEDIA_URL ='/media/'
 MEDIA_ROOT = os.path.join(BASE_DIR,'media')
 STATIC_URL = 'static/' 
-STATICFILES_DIRS = [os.path.join(BASE_DIR, 'static')]
+STATICFILES_DIRS = [d for d in [os.path.join(BASE_DIR, 'static')] if os.path.isdir(d)]
 STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
-STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
 # ---------------------   AUTHENTICATION  ----------------
 LOGIN_URL='login'
 LOGIN_REDIRECT_URL='dashboard'
 LOGOUT_REDIRECT_URL = '/'
+
+# ---------------------   HTTPS / SECURITY  ----------------
+_SECURE = not (DEBUG or TESTING)
+CSRF_COOKIE_SECURE = _SECURE
+CSRF_COOKIE_HTTPONLY = True
+CSRF_FAILURE_VIEW = 'portman.views_errors.csrf_failure'
+SECURE_SSL_REDIRECT = _SECURE
+BEHIND_PROXY = config('BEHIND_PROXY', default=True, cast=bool)
+if _SECURE and BEHIND_PROXY:
+    # Render and similar hosts terminate TLS and set X-Forwarded-Proto.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+# One year of HSTS in production. Lower via env while first rolling out HTTPS.
+# SECURE_HSTS_INCLUDE_SUBDOMAINS / PRELOAD stay off: they are irreversible-ish
+# and unsafe on a shared *.onrender.com domain (documented in the README).
+SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000 if _SECURE else 0, cast=int)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in config('CSRF_TRUSTED_ORIGINS', default='').split(',') if o.strip()
+]
+
+# Number of trusted reverse proxies in front of the app (0 = use REMOTE_ADDR).
+# Used for per-IP rate limiting. Behind a proxy REMOTE_ADDR is the proxy itself,
+# so every visitor would share one rate-limit bucket; default to 1 hop when
+# BEHIND_PROXY is true. Override with the TRUSTED_PROXY_COUNT env var
+# (set 0 if the proxy does not add X-Forwarded-For).
+TRUSTED_PROXY_COUNT = config('TRUSTED_PROXY_COUNT', default=1 if BEHIND_PROXY else 0, cast=int)
+
+# Rate-limit counters must be shared between workers, so non-test runs use a
+# database cache. Create its table once with: python manage.py createcachetable
+if TESTING:
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
+else:
+    CACHES = {'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'portman_cache_table',
+        # The default (300) culls live rate-limit rows; keep far more than we can fill.
+        'OPTIONS': {'MAX_ENTRIES': 100000, 'CULL_FREQUENCY': 10},
+    }}
+
+# ---------------------   EMAIL  ----------------
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Portman <no-reply@portman.local>')
+if config('EMAIL_HOST', default=''):
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = config('EMAIL_HOST')
+    EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+    EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+    EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+    EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+    # Mail is sent inside the request: a hung SMTP server must not hold a worker for ever.
+    EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Verification links stay valid for 24 hours.
+EMAIL_VERIFICATION_MAX_AGE = 24 * 60 * 60
+
+
+# ---------------------   LOGGING  ----------------
+# Everything goes to stderr (the Render log). Without this a production 500 leaves no
+# traceback: Django only mails django.request errors to ADMINS, and none are set.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'plain': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'plain'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        'portman': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        # ERROR level includes the traceback of every unhandled 500.
+        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+        'django.security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+    },
+}

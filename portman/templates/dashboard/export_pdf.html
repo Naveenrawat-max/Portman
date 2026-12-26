@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Export resume PDF - Portman{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-10 pt-24 space-y-6">
+    <a href="{% url 'dashboard' %}" class="text-sm text-cyan-400 hover:text-cyan-300"><i class="fas fa-arrow-left mr-1"></i>Back to dashboard</a>
+    <h1 class="text-2xl font-bold text-white">Export resume PDF</h1>
+    {% if error %}<div class="glass p-3 text-sm text-red-300">{{ error }}</div>{% endif %}
+    <form method="post" action="{% url 'export_pdf' %}" class="space-y-6">
+        {% csrf_token %}
+        <section class="glass p-6 grid sm:grid-cols-2 gap-4">
+            <label class="block text-sm text-gray-300">Template
+                <select name="template" class="mt-1 w-full bg-gray-800 text-gray-200 rounded px-2 py-2 border border-gray-600">
+                    {% for value, label in templates %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select></label>
+            <label class="block text-sm text-gray-300">Page size
+                <select name="page_size" class="mt-1 w-full bg-gray-800 text-gray-200 rounded px-2 py-2 border border-gray-600">
+                    {% for value, label in sizes %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                </select></label>
+            <label class="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" name="include_email" value="on"> Include my account email</label>
+            <label class="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" name="include_phone" value="on"> Include my phone number</label>
+            <p class="sm:col-span-2 text-xs text-gray-400">Email and phone are left out unless you tick them. The footer always shows your Portman profile URL.</p>
+        </section>
+
+        <section class="glass p-6 space-y-4">
+            <h2 class="text-lg font-semibold text-white">What to include</h2>
+            {% if has_bio %}
+            <label class="flex items-center gap-2 text-gray-200 font-medium"><input type="checkbox" name="sections" value="summary" checked> Summary</label>
+            {% endif %}
+            {% for section, items in groups %}{% if items %}
+            <div>
+                <input type="hidden" name="listed" value="{{ section.key }}">
+                <label class="flex items-center gap-2 text-gray-200 font-medium">
+                    <input type="checkbox" name="sections" value="{{ section.key }}" checked> {{ section.title }}</label>
+                <ul class="ml-6 mt-1 space-y-1">
+                    {% for item in items %}
+                    <li><label class="flex items-center gap-2 text-sm text-gray-400">
+                        <input type="checkbox" name="entry_{{ section.key }}" value="{{ item.pk }}" checked> {{ item }}</label></li>
+                    {% endfor %}
+                </ul>
+            </div>
+            {% endif %}{% endfor %}
+        </section>
+        <button type="submit" class="btn-primary px-5 py-2 rounded-lg"><i class="fas fa-download mr-1"></i>Download PDF</button>
+    </form>
+</div>
+{% endblock %}

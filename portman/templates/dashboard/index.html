@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard - Portman{% endblock %}
+{% block content %}
+<div class="max-w-5xl mx-auto px-4 py-10 pt-24 space-y-6">
+    {% include '_messages.html' %}
+    {% include 'dashboard/_header.html' %}
+    <div class="glass p-6 flex flex-wrap items-center gap-8">
+        <h2 class="text-lg font-semibold text-white">Profile views</h2>
+        <p class="text-gray-300"><span class="text-2xl font-bold text-cyan-400">{{ views.week }}</span> last 7 days</p>
+        <p class="text-gray-300"><span class="text-2xl font-bold text-cyan-400">{{ views.month }}</span> last 30 days</p>
+        <p class="text-xs text-gray-500">Unique visitors per day. Bots, previews and your own visits are not counted.</p>
+    </div>
+    {% include 'dashboard/_meter.html' %}
+    {% for section, items in sections %}
+        {% include 'dashboard/_section.html' %}
+    {% endfor %}
+    <div class="glass p-6 flex justify-between items-center">
+        <a href="{% url 'account' %}" class="text-cyan-400 hover:text-cyan-300 text-sm"><i class="fas fa-cog mr-1"></i>Account settings</a>
+        <a href="{% url 'delete_account' %}" class="text-red-400 hover:text-red-300 text-sm">Delete account</a>
+    </div>
+</div>
+{% endblock %}

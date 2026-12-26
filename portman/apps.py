@@ -6,4 +6,4 @@ class PortmanConfig(AppConfig):
     name = 'portman'  # Make sure this matches the folder name (case-sensitive)
 
     def ready(self):
-        from . import signals  # Import signals here
+        from . import checks, signals  # noqa: F401  (register signals and system checks)

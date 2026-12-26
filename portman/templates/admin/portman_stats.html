@@ -1,0 +1,12 @@
+{% extends "admin/base_site.html" %}
+{% block content %}
+<table>
+    <thead><tr><th>Day</th><th>Sign-ups</th><th>Verified</th><th>Published</th></tr></thead>
+    <tbody>
+    {% for row in rows reversed %}
+        <tr><td>{{ row.day|date:"Y-m-d" }}</td><td>{{ row.signups }}</td><td>{{ row.verified }}</td><td>{{ row.published }}</td></tr>
+    {% endfor %}
+    </tbody>
+    <tfoot><tr><th>Total</th><th>{{ totals.signups }}</th><th>{{ totals.verified }}</th><th>{{ totals.published }}</th></tr></tfoot>
+</table>
+{% endblock %}

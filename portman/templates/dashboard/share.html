@@ -1,0 +1,79 @@
+{% extends 'base.html' %}
+{% block title %}Share your portfolio - Portman{% endblock %}
+{% block content %}
+<div class="max-w-4xl mx-auto px-4 py-10 pt-24 space-y-6">
+    <a href="{% url 'dashboard' %}" class="text-sm text-cyan-400 hover:text-cyan-300"><i class="fas fa-arrow-left mr-1"></i>Back to dashboard</a>
+    {% include '_messages.html' %}
+
+    <section class="glass p-6 flex flex-col sm:flex-row gap-6 items-center">
+        <div class="bg-white rounded-lg p-2 w-40 h-40 flex-shrink-0" aria-label="QR code for your profile URL">{{ qr|safe }}</div>
+        <div class="flex-1 min-w-0">
+            <h1 class="text-xl font-bold text-white">Your profile URL</h1>
+            <p class="text-cyan-400 break-all">{{ public_url }}</p>
+            {% if profile.visibility == 'open' %}
+            <p class="text-gray-400 text-sm mt-1">Your profile is Open: anyone with this link can see it.</p>
+            <input id="public-url" type="text" readonly value="{{ public_url }}" class="sr-only">
+            <button type="button" class="btn-primary px-4 py-2 rounded-lg mt-3 text-sm" data-copy="{{ public_url }}">
+                <i class="fas fa-copy mr-1"></i><span>Copy link</span></button>
+            {% else %}
+            <p class="text-yellow-300 text-sm mt-1">Your profile is Hidden. This URL only shows a blurred card. Create a private link below to show it in full.</p>
+            {% endif %}
+            <a href="{{ public_url }}?preview=1" class="inline-block mt-3 ml-2 text-sm text-cyan-400 hover:text-cyan-300"><i class="fas fa-eye mr-1"></i>Preview as visitor</a>
+        </div>
+    </section>
+
+    <section class="glass p-6">
+        <h2 class="text-lg font-semibold text-white mb-3">New private link</h2>
+        <p class="text-gray-400 text-sm mb-3">Anyone with a private link sees your full portfolio, even while it is Hidden, until the link expires or you turn it off.</p>
+        {% include 'dashboard/_expiry_fields.html' with button='Create link' %}
+    </section>
+
+    <section class="glass p-6">
+        <h2 class="text-lg font-semibold text-white mb-3">Active links ({{ links|length }}/{{ max_links }})</h2>
+        {% for l in links %}
+        <div class="glass-card p-4 mb-3">
+            <p class="text-cyan-300 text-sm break-all">{{ l.url }}</p>
+            <p class="text-xs mt-1 {% if l.expired %}text-red-400{% else %}text-gray-400{% endif %}">
+                {% if l.obj.expires_at %}{% if l.expired %}Expired{% else %}Expires{% endif %} {{ l.obj.expires_at|date:"j M Y, H:i" }}{% else %}Never expires{% endif %}</p>
+            <div class="flex flex-wrap gap-3 items-end mt-3">
+                <button type="button" class="btn-secondary px-3 py-1 rounded text-sm" data-copy="{{ l.url }}">
+                    <i class="fas fa-copy mr-1"></i><span>Copy link</span></button>
+                <form method="post" action="{% url 'share_update' l.obj.pk %}" class="flex flex-wrap gap-2 items-center">
+                    {% csrf_token %}
+                    <select name="expiry" class="bg-gray-800 text-gray-200 text-sm rounded px-2 py-1 border border-gray-600">
+                        {% for value, label in choices %}<option value="{{ value }}">{{ label }}</option>{% endfor %}
+                    </select>
+                    <input type="date" name="custom_date" class="bg-gray-800 text-gray-200 text-sm rounded px-2 py-1 border border-gray-600" aria-label="Custom date">
+                    <button type="submit" class="btn-secondary px-3 py-1 rounded text-sm">Change expiry</button>
+                </form>
+                <form method="post" action="{% url 'share_disable' l.obj.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="px-3 py-1 rounded text-sm text-red-400 hover:text-red-300">Turn off</button>
+                </form>
+            </div>
+        </div>
+        {% empty %}
+        <p class="text-gray-400 text-sm">No active links.</p>
+        {% endfor %}
+    </section>
+</div>
+<script>
+document.addEventListener('click', function (event) {
+    var button = event.target.closest('[data-copy]');
+    if (!button) { return; }
+    var label = button.querySelector('span');
+    function done() { label.textContent = 'Copied'; setTimeout(function () { label.textContent = 'Copy link'; }, 2000); }
+    function fallback() {
+        var box = document.createElement('textarea');
+        box.value = button.dataset.copy;
+        document.body.appendChild(box);
+        box.select();
+        try { document.execCommand('copy'); done(); } catch (e) { label.textContent = 'Press Ctrl+C'; }
+        document.body.removeChild(box);
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(button.dataset.copy).then(done, fallback);
+    } else { fallback(); }
+});
+</script>
+{% endblock %}
