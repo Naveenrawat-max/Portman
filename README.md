@@ -57,6 +57,7 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 | `TRUSTED_PROXY_COUNT` | `1` if `BEHIND_PROXY` else `0` | Proxies in front of the app, for the client IP used by rate limits and view counts. |
 | `DB_SSL_REQUIRE` | `True` | Require SSL for non-SQLite databases. Set `False` for a local Postgres without SSL. |
 | `CONTACT_EMAIL` | empty | Address shown on the privacy and terms pages for data requests. |
+| `CRON_TOKEN` | empty (off) | Secret for `/tasks/keepalive`, at least 20 characters. See "Staying awake on free plans". |
 | `SECURE_HSTS_SECONDS` | `31536000` (production) | Lower while first rolling out HTTPS. |
 | `EMAIL_HOST` | empty (console backend) | Set to enable SMTP. |
 | `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` | 587 / empty / empty / `True` | SMTP settings. |
@@ -114,8 +115,38 @@ value degrades to coarse limits rather than an error.
 | `python manage.py clearsessions` | Removes expired database sessions. |
 | `python manage.py purge_cache` | Deletes expired rows from `portman_cache_table`. The database cache only drops a row when its exact key is read again, so rate-limit entries would otherwise stay long after they expire. |
 
-On Render add three cron jobs with the same build and env as the web service, for example
-`0 3 * * * python manage.py purge_cache` (and likewise for the other two).
+You do not need to schedule these yourself: `/tasks/keepalive` (below) runs all three, at most once
+every 20 hours.
+
+### Staying awake on free plans
+
+A free Render web service sleeps after 15 minutes without a visit, and a free Supabase project
+pauses after about a week without database activity. Two tiny URLs deal with both:
+
+- `/healthz` answers `ok` without touching the database, sessions or storage.
+- `/tasks/keepalive` reads one row from the database and runs the cleanups above. It answers 404
+  without the token and 503 if the database or a cleanup fails.
+
+Set it up once:
+
+1. Make a token with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and set it as
+   `CRON_TOKEN` in the Render environment.
+2. At [cron-job.org](https://cron-job.org) create job A: `GET https://YOUR-APP/healthz` every 10 minutes.
+3. Create job B: `https://YOUR-APP/tasks/keepalive` every 8 hours, with the request header
+   `Authorization: Bearer YOUR_CRON_TOKEN`. Never put the token in the URL.
+4. Turn on failure emails for both jobs.
+
+Backup (optional): the `keepalive` GitHub workflow runs `scripts/keepalive.py` every 6 hours. In the
+repository settings add the variable `SITE_URL` and the secret `CRON_TOKEN`.
+
+Keep these jobs pointed at those two URLs only. Pinging a page, image or file makes the server read
+from Supabase every time and can use up the free egress quota.
+
+Limits to know:
+
+- Supabase does not guarantee that automated requests stop it pausing a free project.
+- Render gives 750 free instance hours per workspace per month: enough for one always-on service only.
+- GitHub schedules can be delayed, and are disabled after 60 days without repository activity.
 
 ### Link previews (no cron job)
 

@@ -5,6 +5,7 @@ from django.db import transaction
 from django.db.models.signals import m2m_changed, post_delete, post_save, pre_delete
 from django.dispatch import receiver
 
+from . import health
 from .models import (
     Certification, CustomLink, LinkPreview, Profile, Project, ProjectImage, Publication, ShareLink, Skill)
 from .services import link_previews
@@ -72,4 +73,5 @@ def turn_off_emptied_links(sender, instance, **kwargs):
 @receiver(request_finished)
 def maintain_link_previews(sender, **kwargs):
     """Hourly at most: refresh stale previews and purge unused ones, in the background pool."""
-    link_previews.maybe_maintain()
+    if not health.is_health_request():   # it queries the database
+        link_previews.maybe_maintain()

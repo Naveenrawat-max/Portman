@@ -1,0 +1,29 @@
+# Backup scheduler only: GitHub can delay or drop scheduled runs. See "Staying awake" in the README.
+# Needs the repository variable SITE_URL and the secret CRON_TOKEN.
+name: keepalive
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keepalive
+  cancel-in-progress: false
+
+jobs:
+  ping:
+    if: vars.SITE_URL != ''   # skipped, not failed, until the site is set up
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/keepalive.py
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+          CRON_TOKEN: ${{ secrets.CRON_TOKEN }}
