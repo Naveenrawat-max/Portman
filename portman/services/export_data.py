@@ -5,7 +5,7 @@ reports other people filed about the profile.
 """
 from django.db import models
 
-from portman.models import DailyViewCount, ShareLink, UsernameRedirect
+from portman.models import DailyViewCount, Language, ShareLink, UsernameRedirect
 from portman.sections import SECTIONS
 
 SKIP_FIELDS = {'id', 'password', 'key', 'visitor_hash'}
@@ -30,6 +30,16 @@ def _project_entry(project):
     return entry
 
 
+def _with_projects(instance):
+    """Skills and share links: the linked projects by title."""
+    entry = serialize(instance)
+    entry['projects'] = [p.title for p in instance.projects.all()]
+    return entry
+
+
+SERIALIZERS = {'project': _project_entry, 'skill': _with_projects}
+
+
 def build(user):
     profile = user.profile
     data = {
@@ -39,9 +49,10 @@ def build(user):
     }
     for section in SECTIONS:
         items = section.items(profile)
-        data[section.key] = [_project_entry(i) if section.key == 'project' else serialize(i)
-                             for i in items]
-    data['share_links'] = [serialize(s) for s in ShareLink.objects.filter(profile=profile)]
+        data[section.key] = [SERIALIZERS.get(section.key, serialize)(i) for i in items]
+    data['language'] = [serialize(x) for x in Language.objects.filter(profile=profile)]
+    # Individual opens are only 24-hour dedupe rows; the link carries the count and times.
+    data['share_links'] = [_with_projects(s) for s in ShareLink.objects.filter(profile=profile)]
     data['daily_view_counts'] = [serialize(c) for c in DailyViewCount.objects.filter(profile=profile)]
     data['old_usernames'] = [serialize(r) for r in UsernameRedirect.objects.filter(profile=profile)]
     return data

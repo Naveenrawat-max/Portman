@@ -137,7 +137,10 @@ class LegacyUpgradeTests(TransactionTestCase):
         self.assertNotIn('@', message)
         self.assertNotIn('example.com', message)
         # Resolve the clash, as the message asks, and the upgrade completes.
-        from django.contrib.auth.models import User as LiveUser
-        LiveUser.objects.filter(username__in=['Alice Two', 'Alice Three', 'Carol Too']).delete()
+        # Delete through the models as of where the upgrade stopped (0027): the live ones would
+        # cascade into tables that newer migrations have not created yet.
+        stopped = [('portman', '0027_suspend_legacy_inactive')]
+        StoppedUser = MigrationExecutor(connection).loader.project_state(stopped).apps.get_model('auth', 'User')
+        StoppedUser.objects.filter(username__in=['Alice Two', 'Alice Three', 'Carol Too']).delete()
         User, Profile = self.upgrade()
         self.assertTrue(Profile.objects.filter(user__username='Alice').exists())

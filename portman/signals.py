@@ -1,9 +1,11 @@
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models.signals import post_delete, post_save
+from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
-from .models import Certification, CustomLink, LinkPreview, Profile, Project, ProjectImage, Publication
+from .models import (
+    Certification, CustomLink, LinkPreview, Profile, Project, ProjectImage, Publication, ShareLink, Skill)
 from .services import link_previews
 from .services.usernames import suggest_username
 
@@ -43,3 +45,11 @@ def queue_link_previews(sender, instance, created, raw=False, update_fields=None
     """A saved URL gets a pending preview row now and is fetched in the background after commit."""
     if not raw:
         link_previews.on_saved(instance, update_fields)
+
+
+@receiver(m2m_changed, sender=Skill.projects.through)
+@receiver(m2m_changed, sender=ShareLink.projects.through)
+def same_profile_projects_only(sender, instance, action, model, pk_set, **kwargs):
+    """A skill or share link may only point at its own profile's projects (from either side)."""
+    if action == 'pre_add' and model.objects.filter(pk__in=pk_set).exclude(profile_id=instance.profile_id).exists():
+        raise ValidationError("Only your own projects can be picked.", code='foreign_project')

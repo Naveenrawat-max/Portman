@@ -16,7 +16,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F, Sum
 from django.utils import timezone
 
-from portman.models import DailyViewCount, ProfileView
+from portman.models import DailyViewCount, ProfileView, ShareLinkOpen
 
 from . import ratelimit
 
@@ -89,8 +89,9 @@ def safe_record_view(profile, request):
 
 def purge_old_hashes(now=None):
     cutoff = (now or timezone.now()) - HASH_TTL
-    deleted, _ = ProfileView.objects.filter(created_at__lt=cutoff).delete()
-    return deleted
+    views, _ = ProfileView.objects.filter(created_at__lt=cutoff).delete()
+    opens, _ = ShareLinkOpen.objects.filter(opened_at__lt=cutoff).delete()
+    return views + opens
 
 
 def summary(profile, today=None):

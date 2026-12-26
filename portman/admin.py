@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import User
 from .models import (
-    LinkPreview, Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
+    Language, LinkPreview, Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
     Achievement, Publication, ToolTechnology, Education
 )
 from .services import moderation
@@ -21,7 +21,12 @@ class ProfileInline(admin.StackedInline):
 # Skill Inline admin allows editing of the Skill model within the User admin page
 class SkillInline(admin.StackedInline):
     model = Skill  # Model to inline
+    exclude = ('projects',)  # picked by the owner; admin would offer everyone's projects
     extra = 1  # Display 2 empty rows for adding new skills
+
+class LanguageInline(admin.StackedInline):
+    model = Language
+    extra = 1
 
 class CertificationInline(admin.StackedInline):
     model= Certification
@@ -108,7 +113,7 @@ class ProfileAdmin(admin.ModelAdmin):
             self.message_user(request, f'{skipped} account(s) skipped: email never verified.',
                               messages.WARNING)
     search_fields = ('username', 'user__username', 'user__email', 'bio')
-    inlines = [WorkExperienceInline, SkillInline, CertificationInline, ProjectInline, EducationInline]
+    inlines = [WorkExperienceInline, SkillInline, CertificationInline, ProjectInline, EducationInline, LanguageInline]
 
 
 @admin.register(WorkExperience)
@@ -119,6 +124,13 @@ class WorkExperienceAdmin(admin.ModelAdmin):
 
 @admin.register(Skill)
 class SkillAdmin(admin.ModelAdmin):
+    list_display = ('name', 'level', 'profile')
+    search_fields = ('name', 'profile__user__username')
+    list_filter = ('level',)
+    exclude = ('projects',)
+
+@admin.register(Language)
+class LanguageAdmin(admin.ModelAdmin):
     list_display = ('name', 'level', 'profile')
     search_fields = ('name', 'profile__user__username')
     list_filter = ('level',)

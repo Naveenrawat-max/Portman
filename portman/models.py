@@ -6,7 +6,8 @@ from django.utils import timezone
 from django.contrib.auth.models import User
 
 from .validators import (
-    validate_bio, validate_headline, validate_long_text, validate_salary, validate_username, validate_years_experience)
+    validate_bio, validate_headline, validate_http_url, validate_long_text, validate_salary, validate_username,
+    validate_years_experience)
 
 class Profile(models.Model):
     VISIBILITY_CHOICES = [('hidden', 'Hidden'), ('open', 'Open')]
@@ -81,6 +82,8 @@ class Skill(models.Model):
         ]
     )
     profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="skills")
+    # Proof: projects of the same profile that show this skill (enforced in signals).
+    projects = models.ManyToManyField('Project', blank=True, related_name="skills")
     position = models.PositiveIntegerField(default=0)
 
     class Meta:
@@ -136,9 +139,17 @@ class Project(models.Model):
     role = models.CharField(max_length=150, blank=True)
     featured = models.BooleanField(default=False)
     position = models.PositiveIntegerField(default=0)
+    problem = models.TextField(blank=True, validators=[validate_long_text])
+    approach = models.TextField(blank=True, validators=[validate_long_text])
+    outcome = models.TextField(blank=True, validators=[validate_long_text])
+    video_url = models.URLField(blank=True, validators=[validate_http_url], help_text="Link to a demo video")
+    github_repo_id = models.BigIntegerField(null=True, blank=True, editable=False)   # set by the GitHub import
 
     class Meta:
         ordering = ['position', 'pk']
+        constraints = [models.UniqueConstraint(
+            fields=['profile', 'github_repo_id'], condition=models.Q(github_repo_id__isnull=False),
+            name='unique_github_repo_per_profile')]
 
     def __str__(self):
         return self.title
@@ -221,6 +232,21 @@ class CustomLink(models.Model):
         return f"{self.label} ({self.url})"
 
 
+class Language(models.Model):
+    LEVEL_CHOICES = [('basic', 'Basic'), ('conversational', 'Conversational'),
+                     ('fluent', 'Fluent'), ('native', 'Native')]
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="languages")
+    name = models.CharField(max_length=60)
+    level = models.CharField(max_length=20, choices=LEVEL_CHOICES)
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        ordering = ['position', 'pk']
+
+    def __str__(self):
+        return f"{self.name} ({self.level})"
+
+
 def generate_share_key():
     return secrets.token_urlsafe(24)
 
@@ -232,6 +258,12 @@ class ShareLink(models.Model):
     expires_at = models.DateTimeField(null=True, blank=True, help_text="Empty means never expires")
     active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    label = models.CharField(max_length=80, blank=True)
+    # Empty means every project; otherwise a visitor with this key sees only these.
+    projects = models.ManyToManyField(Project, blank=True, related_name="share_links")
+    open_count = models.PositiveIntegerField(default=0)
+    first_opened_at = models.DateTimeField(null=True, blank=True)
+    last_opened_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ['-created_at', '-pk']
@@ -244,6 +276,19 @@ class ShareLink(models.Model):
 
     def __str__(self):
         return f"Share link for {self.profile_id}"
+
+
+class ShareLinkOpen(models.Model):
+    """One visitor-day on one share link. Purged after 24 hours; totals live on the ShareLink."""
+    link = models.ForeignKey(ShareLink, on_delete=models.CASCADE, related_name="opens")
+    opened_at = models.DateTimeField(default=timezone.now)
+    visitor_hash = models.CharField(max_length=64)
+    day = models.DateField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(
+            fields=['link', 'visitor_hash', 'day'], name='unique_share_open_per_day')]
+        indexes = [models.Index(fields=['opened_at'], name='sharelinkopen_opened_idx')]  # hourly purge
 
 
 class ProfileView(models.Model):
