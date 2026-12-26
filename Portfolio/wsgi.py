@@ -15,3 +15,8 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'Portfolio.settings')
 
 application = get_wsgi_application()
 app = application
+
+# Only the web server imports this module, so tests and management commands never start the timer.
+from portman import self_keepalive  # noqa: E402
+
+self_keepalive.start()
