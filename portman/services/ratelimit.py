@@ -1,5 +1,6 @@
 """Per-IP rate limiting on Django's cache: 5 tries per 5 minutes by default."""
 import logging
+import time
 from ipaddress import ip_address
 
 from django.conf import settings
@@ -44,15 +45,22 @@ def hit_user(user_id, key_prefix, limit, window):
 
 
 def _count(cache_key, limit, window, who):
-    # add() is atomic: it only sets the key if absent. incr() can still lose a
-    # race with expiry, in which case we start a fresh window.
-    if cache.add(cache_key, 1, window):
+    """Fixed window: the value is (count, deadline) so later hits never extend the window.
+
+    DatabaseCache.incr() rewrites the row with the default timeout, which would
+    shrink or reset a long window, so we store the original deadline ourselves and
+    write back with only the remaining time. Not atomic across workers; a lost
+    update under-counts by one at worst.
+    """
+    now = time.time()
+    entry = cache.get(cache_key)
+    if not (isinstance(entry, tuple) and len(entry) == 2 and entry[1] > now):
+        cache.set(cache_key, (1, now + window), window)
         return True
-    try:
-        attempts = cache.incr(cache_key)
-    except ValueError:
-        cache.add(cache_key, 1, window)
-        return True
+    attempts, deadline = entry
+    attempts += 1
+    remaining = max(1, int(deadline - now + 1))
+    cache.set(cache_key, (attempts, deadline), remaining)
     if attempts > limit:
         logger.warning('Rate limit exceeded for %s', who)
         return False

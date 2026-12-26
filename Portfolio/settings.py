@@ -219,6 +219,8 @@ else:
     CACHES = {'default': {
         'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
         'LOCATION': 'portman_cache_table',
+        # The default (300) culls live rate-limit rows; keep far more than we can fill.
+        'OPTIONS': {'MAX_ENTRIES': 100000, 'CULL_FREQUENCY': 10},
     }}
 
 # ---------------------   EMAIL  ----------------

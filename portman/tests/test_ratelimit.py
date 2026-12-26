@@ -55,3 +55,47 @@ class RateLimitTests(TestCase):
             'from django.conf import settings;print(settings.TRUSTED_PROXY_COUNT)'],
             env=env, capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))))
         self.assertEqual(out.stdout.strip().splitlines()[-1], '1', out.stderr)
+
+
+class WindowExpiryTests(TestCase):
+    def setUp(self):
+        cache.clear()
+
+    def test_hourly_window_survives_ten_minutes(self):
+        from portman.services.ratelimit import hit_user
+        with mock.patch('portman.services.ratelimit.time.time', return_value=1000.0):
+            self.assertTrue(hit_user(1, 'pdf', 3, 3600))
+        with mock.patch('portman.services.ratelimit.time.time', return_value=1600.0):
+            self.assertTrue(hit_user(1, 'pdf', 3, 3600))
+            self.assertTrue(hit_user(1, 'pdf', 3, 3600))
+        # 10+ minutes in, the count is still remembered
+        with mock.patch('portman.services.ratelimit.time.time', return_value=1700.0):
+            self.assertFalse(hit_user(1, 'pdf', 3, 3600))
+        # after the original deadline a new window starts
+        with mock.patch('portman.services.ratelimit.time.time', return_value=1000.0 + 3601):
+            self.assertTrue(hit_user(1, 'pdf', 3, 3600))
+
+    def test_later_hits_keep_original_deadline_in_database_cache(self):
+        import datetime
+        from django.core.management import call_command
+        from django.db import connection
+        from portman.services.ratelimit import hit_user
+        caches = {'default': {
+            'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+            'LOCATION': 'rl_test_cache'}}
+        with override_settings(CACHES=caches):
+            call_command('createcachetable', verbosity=0)
+            hit_user(7, 'pdf', 30, 3600)
+            hit_user(7, 'pdf', 30, 3600)
+            with connection.cursor() as c:
+                c.execute('SELECT expires FROM rl_test_cache')
+                rows = c.fetchall()
+            self.assertEqual(len(rows), 1)
+            from django.utils import timezone
+            exp = rows[0][0]
+            if isinstance(exp, str):
+                exp = datetime.datetime.fromisoformat(exp)
+            if timezone.is_naive(exp):
+                exp = timezone.make_aware(exp, datetime.timezone.utc)
+            left = (exp - timezone.now()).total_seconds()
+            self.assertGreater(left, 3000)   # not reset to the 300 s default
