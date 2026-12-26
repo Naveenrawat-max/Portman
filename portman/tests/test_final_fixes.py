@@ -122,3 +122,13 @@ class ReservedAndCsrfTests(TestCase):
         resp = c.post(reverse('login'), {'username': 'a', 'password': 'b'})
         self.assertEqual(resp.status_code, 403)
         self.assertContains(resp, 'Back to home', status_code=403)
+
+
+class LegalPagesTests(TestCase):
+    @override_settings(CONTACT_EMAIL='hello@portman.example')
+    def test_pages_have_real_content_and_contact(self):
+        for name in ('privacy', 'terms'):
+            resp = self.client.get(reverse(name))
+            self.assertEqual(resp.status_code, 200)
+            self.assertNotContains(resp, 'Placeholder')
+            self.assertContains(resp, 'hello@portman.example')

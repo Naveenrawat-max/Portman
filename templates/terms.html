@@ -1,9 +1,34 @@
 {% extends "base.html" %}
-{% block title %}Terms{% endblock %}
+{% block title %}Terms - Portman{% endblock %}
 {% block content %}
-<div class="max-w-3xl mx-auto px-4 pt-28 pb-16 text-gray-200">
-    <h1 class="text-3xl font-bold text-cyan-400 glow-text mb-6">Terms</h1>
-    <p class="mb-4">By using Portman you agree to keep your information accurate and not to misuse the service.</p>
-    <p class="mb-4 text-gray-400 text-sm">Placeholder text. The final version will be published before launch.</p>
+<div class="max-w-3xl mx-auto px-4 pt-28 pb-16 text-gray-200 space-y-4">
+    <h1 class="text-3xl font-bold text-cyan-400 glow-text mb-2">Terms</h1>
+    <p>Portman is a free, personal, non-commercial project that lets you publish an online portfolio. By creating an account you agree to the following.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Your account</h2>
+    <ul class="list-disc pl-6 space-y-1">
+        <li>Give accurate information and keep your password secret. You are responsible for activity on your account.</li>
+        <li>You must be old enough to enter an agreement where you live, and in any case at least 16.</li>
+        <li>One person, one account. Do not impersonate anyone.</li>
+    </ul>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Your content</h2>
+    <ul class="list-disc pl-6 space-y-1">
+        <li>You keep ownership of what you publish. You give Portman permission to store and display it as you configure it, and to create PDFs and exports you request.</li>
+        <li>Only post content that you have the right to share. No unlawful, hateful, harassing, deceptive or infringing material, and no personal data about other people without their consent.</li>
+        <li>Portfolios should be real portfolios. Spam, advertising and malware are not allowed.</li>
+    </ul>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Moderation</h2>
+    <p>Anyone can report a profile. The administrator may hide, lock or suspend a profile or account that breaks these terms, usually with an explanation.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Availability</h2>
+    <p>The service is provided as is, without guarantees. It may change, be interrupted or be shut down. Keep your own copy of your work: you can export your data at any time from Account settings. To the extent allowed by law, the operator is not liable for losses arising from use of the service.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Ending your account</h2>
+    <p>You can delete your account at any time from the dashboard. We may close accounts that break these terms.</p>
+
+    <h2 class="text-xl font-semibold text-white pt-4">Changes and contact</h2>
+    <p>We may update these terms and will note significant changes on this site. See the <a class="text-cyan-400 hover:text-cyan-300" href="{% url 'privacy' %}">privacy page</a> for how data is handled. Questions: contact the site administrator{% if CONTACT_EMAIL %} at <a class="text-cyan-400 hover:text-cyan-300" href="mailto:{{ CONTACT_EMAIL }}">{{ CONTACT_EMAIL }}</a>{% endif %}.</p>
 </div>
 {% endblock %}

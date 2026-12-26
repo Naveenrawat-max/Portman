@@ -30,6 +30,9 @@ SECRET_KEY = config('SECRET_KEY')
 DEBUG = config('DEBUG', default=False, cast=bool)
 TESTING = 'test' in sys.argv
 
+# Shown on the privacy and terms pages as the place to send data requests.
+CONTACT_EMAIL = config('CONTACT_EMAIL', default='')
+
 # Public base URL used in emails (verification links etc.)
 SITE_URL = config('SITE_URL', default='http://localhost:8000').rstrip('/')
 
@@ -124,7 +127,7 @@ DATABASES = {
     'default': dj_database_url.parse(
         _db_url,
         conn_max_age=600,
-        ssl_require=not _db_url.startswith('sqlite'),
+        ssl_require=config('DB_SSL_REQUIRE', default=True, cast=bool) and not _db_url.startswith('sqlite'),
     )
 }
 

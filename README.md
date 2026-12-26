@@ -55,6 +55,8 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 | `CSRF_TRUSTED_ORIGINS` | empty | Comma-separated origins with scheme, e.g. `https://portman.example.com`. |
 | `BEHIND_PROXY` | `True` | Trust `X-Forwarded-Proto` from the platform proxy (Render). Set `False` if the app terminates TLS itself. |
 | `TRUSTED_PROXY_COUNT` | `1` if `BEHIND_PROXY` else `0` | Proxies in front of the app, for the client IP used by rate limits and view counts. |
+| `DB_SSL_REQUIRE` | `True` | Require SSL for non-SQLite databases. Set `False` for a local Postgres without SSL. |
+| `CONTACT_EMAIL` | empty | Address shown on the privacy and terms pages for data requests. |
 | `SECURE_HSTS_SECONDS` | `31536000` (production) | Lower while first rolling out HTTPS. |
 | `EMAIL_HOST` | empty (console backend) | Set to enable SMTP. |
 | `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` | 587 / empty / empty / `True` | SMTP settings. |
@@ -78,8 +80,29 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
   and served by the app at `/media/`). Without a disk, uploads vanish on every deploy.
 - `staticfiles/` is build output (git-ignored); the compiled Tailwind CSS in
   `theme/static/css/dist/styles.css` is committed, so no Node build is needed on the server.
-  After changing templates with new Tailwind classes run `python manage.py tailwind build`
+  After changing templates with new Tailwind classes run `npm run build` in `theme/static_src`
   locally and commit the result.
+
+### Verify the client IP header on Render (`TRUSTED_PROXY_COUNT`)
+
+Rate limits and view counts key on the client IP. The app takes the Nth entry from the
+**end** of `X-Forwarded-For`, where N is `TRUSTED_PROXY_COUNT` (default 1 behind a proxy).
+The right N depends on how many proxies the platform puts in front of the app, and Render's
+setup has been reported to differ, so check it once on the deployed service instead of guessing:
+
+1. Temporarily log the raw header, for example add
+   `logger.warning('XFF=%r REMOTE_ADDR=%r', request.META.get('HTTP_X_FORWARDED_FOR'), request.META.get('REMOTE_ADDR'))`
+   at the top of `client_ip()` in `portman/services/ratelimit.py`.
+2. Open the site from a device whose public IP you know, optionally sending your own
+   `X-Forwarded-For: 1.2.3.4` header with curl to see whether the platform appends to it.
+3. Read the Render log. Count entries from the right: the position of your real IP gives
+   `TRUSTED_PROXY_COUNT` (last entry is yours means 1; second from last means 2, and so on).
+   Never use the first entry: clients can put anything there.
+4. Set `TRUSTED_PROXY_COUNT` in the Render environment, remove the log line and redeploy.
+
+If the header has fewer entries than the setting, or an entry is not an IP address, the
+code falls back to `REMOTE_ADDR` or to one shared bucket with a higher limit, so a wrong
+value degrades to coarse limits rather than an error.
 
 ### Scheduled jobs (daily)
 
@@ -103,6 +126,22 @@ On Render add two cron jobs with the same build and env as the web service.
   off because the app may live on a shared `*.onrender.com` domain and they are hard to undo.
   Enable them only on your own domain once every subdomain is HTTPS-only.
   A test (`portman/tests/test_deploy_settings.py`) fails if any other warning appears.
+- `check --deploy` also runs two Portman checks and errors (`portman.E001`, `portman.E002`)
+  when `DEBUG` is off and `SITE_URL` still points at localhost or no SMTP `EMAIL_HOST` is
+  configured. Without them verification links point at localhost and emails only go to
+  the logs. Run `check --deploy` in the build or release step to fail fast.
+- The rate-limit cache (`portman_cache_table`) is capped at 100000 entries so culling
+  does not drop live counters; windows keep their original expiry however often a client retries.
+
+## Before launch
+
+- **Review the privacy and terms pages (`templates/privacy.html`, `templates/terms.html`) with a lawyer before launch.**
+  They are plain-language drafts for a personal, non-commercial platform and are not legal advice.
+  Set `CONTACT_EMAIL` so they show a working address.
+- Rotate every credential that ever appeared in git history (`SECRET_KEY`, database password,
+  API keys) before deploying.
+- After changing templates or Python files that contain Tailwind classes, rebuild the CSS:
+  `cd theme/static_src && npm install && npm run build` and commit `theme/static/css/dist/styles.css`.
 
 ## Backups
 

@@ -1,4 +1,5 @@
 """Public profile page, landing page and robots.txt. No sign-in required."""
+from django.conf import settings
 from django.contrib.auth.models import AnonymousUser
 from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import render
@@ -89,3 +90,10 @@ def robots_txt(request):
     lines = ['User-agent: *', 'Disallow: /dashboard/', 'Disallow: /admin/', 'Disallow: /login/',
              'Disallow: /register/', 'Disallow: /verify/', 'Disallow: /reset/', 'Allow: /', '']
     return HttpResponse('\n'.join(lines), content_type='text/plain')
+
+
+def legal_page(template_name):
+    """Privacy and terms pages; they show the CONTACT_EMAIL setting read at request time."""
+    def view(request):
+        return render(request, template_name, {'CONTACT_EMAIL': settings.CONTACT_EMAIL})
+    return view

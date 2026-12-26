@@ -1,6 +1,5 @@
 from django.urls import path, re_path
 from django.contrib.auth import views as auth_views
-from django.views.generic import TemplateView
 from . import views_accounts as accounts
 from . import views_dashboard as dashboard
 from . import views_public as public
@@ -66,8 +65,8 @@ urlpatterns = [
     path('reset/done/', auth_views.PasswordResetCompleteView.as_view(), name='password_reset_complete'),
 
     # Static pages
-    path('privacy/', TemplateView.as_view(template_name='privacy.html'), name='privacy'),
-    path('terms/', TemplateView.as_view(template_name='terms.html'), name='terms'),
+    path('privacy/', public.legal_page('privacy.html'), name='privacy'),
+    path('terms/', public.legal_page('terms.html'), name='terms'),
 
     re_path(r'^(?P<username>[A-Za-z0-9-]{3,30})/report/$', reports.report_profile, name='report_profile'),
 
