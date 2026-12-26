@@ -261,6 +261,8 @@ class ShareLink(models.Model):
     label = models.CharField(max_length=80, blank=True)
     # Empty means every project; otherwise a visitor with this key sees only these.
     projects = models.ManyToManyField(Project, blank=True, related_name="share_links")
+    # True once projects are picked: an emptied selection then shows none, never all.
+    limited = models.BooleanField(default=False)
     open_count = models.PositiveIntegerField(default=0)
     first_opened_at = models.DateTimeField(null=True, blank=True)
     last_opened_at = models.DateTimeField(null=True, blank=True)

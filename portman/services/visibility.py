@@ -14,6 +14,7 @@ class Access:
     key_attempted: bool = False
     expired: bool = False       # the key was valid once but has expired
     link: object = field(default=None, compare=False)   # the ShareLink that granted access
+    expired_link: object = field(default=None, compare=False)   # still limits what an Open profile shows
 
     @property
     def private_cache(self):
@@ -34,5 +35,5 @@ def decide(profile, viewer, key, preview, now):
     expired = link is not None and link.active and link.is_expired(now)
     if profile.visibility == 'open':
         return Access(full=True, noindex=preview or bool(key), preview=preview,
-                      key_attempted=bool(key))
+                      key_attempted=bool(key), expired_link=link if expired else None)
     return Access(full=False, preview=preview, key_attempted=bool(key), expired=expired)

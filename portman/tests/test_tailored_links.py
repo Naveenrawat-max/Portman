@@ -239,3 +239,37 @@ class ShareDashboardTests(Base):
     def test_page_shows_unopened(self):
         sharing.create_link(self.p, None)
         self.assertContains(self.client.get(reverse('share')), 'Not opened yet')
+
+
+class TailoredLinkNeverWidens(TestCase):
+    def setUp(self):
+        import datetime
+        from django.utils import timezone
+        user = User.objects.create_user('narrow', 'narrow@example.com', PASSWORD)
+        self.profile = user.profile
+        self.profile.visibility = 'open'
+        self.profile.save()
+        make = lambda title: m.Project.objects.create(
+            profile=self.profile, title=title, description='d', tools_used='t', start_date=datetime.date(2022, 1, 1))
+        self.shown, self.other = make('Shown Project'), make('Unshown Project')
+        self.link = sharing.create_link(self.profile, None, projects=[self.shown])
+        self.past = timezone.now() - datetime.timedelta(days=1)
+
+    def test_limited_link_with_nothing_left_shows_no_projects(self):
+        self.link.projects.clear()   # what two overlapping deletes can leave behind
+        response = self.client.get(f'/narrow/?k={self.link.key}')
+        self.assertNotContains(response, 'Shown Project')
+        self.assertNotContains(response, 'Unshown Project')
+
+    def test_expired_tailored_link_stays_limited_and_is_not_counted(self):
+        self.link.expires_at = self.past
+        self.link.save()
+        response = self.client.get(f'/narrow/?k={self.link.key}', HTTP_USER_AGENT='Mozilla/5.0')
+        self.assertContains(response, 'Shown Project')
+        self.assertNotContains(response, 'Unshown Project')
+        self.link.refresh_from_db()
+        self.assertEqual(self.link.open_count, 0)
+
+    def test_editing_to_no_projects_widens_on_purpose(self):
+        sharing.update_details(self.link, 'all', [])
+        self.assertIsNone(sharing.selected_project_ids(self.link))

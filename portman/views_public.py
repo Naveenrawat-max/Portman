@@ -67,7 +67,8 @@ def public_profile(request, username):
                'page_url': request.build_absolute_uri(f'/{profile.username}/')}
     if access.full:
         context['show_report'] = not _is_owner(viewer, profile) and not access.preview
-        limit = sharing.selected_project_ids(access.link) if access.link else None
+        narrowing = access.link or access.expired_link
+        limit = sharing.selected_project_ids(narrowing) if narrowing else None
         context['sections'] = portfolio_sections(profile, limit)
         # Projects on this page; anything that points at a project (skill proof) must stay within it.
         context['visible_project_ids'] = {
