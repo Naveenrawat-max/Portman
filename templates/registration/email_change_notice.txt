@@ -1,0 +1,7 @@
+{% autoescape off %}Hi {{ user.first_name|default:user.username }},
+
+Someone asked to change the email of your Portman account to {{ new_email }}.
+Nothing changes until that new address confirms the link we sent it.
+
+If this was not you, change your password in Account settings now; that cancels the request.
+{% endautoescape %}

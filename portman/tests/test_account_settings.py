@@ -86,7 +86,7 @@ class EmailChangeTests(Base):
         self.login()
         r = self.post()
         self.assertRedirects(r, self.url, fetch_redirect_response=False)
-        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(len(mail.outbox), 2)   # confirmation to the new address, notice to the old
         self.assertEqual(mail.outbox[0].to, ['new@example.com'])
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'jane@example.com')
@@ -107,7 +107,7 @@ class EmailChangeTests(Base):
         self.login()
         self.post(email='New@Example.com')
         token = email_change.make_token(self.user, 'new@example.com')
-        r = self.client.get(reverse('confirm_email_change', args=[token]))
+        r = self.client.post(reverse('confirm_email_change', args=[token]))
         self.assertRedirects(r, self.url, fetch_redirect_response=False)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'new@example.com')
@@ -117,7 +117,7 @@ class EmailChangeTests(Base):
         self.post()
         link = [l for l in mail.outbox[0].body.split() if '/dashboard/account/email/' in l][0]
         path = '/' + link.split('/', 3)[3]
-        self.client.get(path)
+        self.client.post(path)
         self.user.refresh_from_db()
         self.assertEqual(self.user.email, 'new@example.com')
 
