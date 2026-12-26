@@ -132,6 +132,9 @@ admin and run `migrate` again.
 
 ### Security notes
 
+- Share-link keys are stored as plain text (the dashboard shows each link again), so a database
+  dump can open Hidden profiles: keep backups private and encrypted.
+
 - Sessions are stored in the database (14 days, dropped when the browser closes), so a
   password change or `Session.objects.all().delete()` signs users out everywhere.
 - Headers: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,

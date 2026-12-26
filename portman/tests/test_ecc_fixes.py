@@ -232,3 +232,90 @@ class ShareLinkRaceTests(TestCase):
         self.client.force_login(user)
         self.client.post(reverse('share_create'), {'expiry': 'never'})
         self.assertEqual(user.profile.share_links.filter(active=True).count(), sharing.MAX_ACTIVE_LINKS)
+
+
+class PinnedBehaviourTests(TempMedia, TestCase):
+    """Behaviours the mutation review found nothing guarding."""
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.user = User.objects.create_user('amy-lee', 'amy@example.com', PW)
+        self.profile = self.user.profile
+
+    def test_first_published_at_set_once_and_kept(self):
+        m.Profile.objects.filter(pk=self.profile.pk).update(visibility='hidden')
+        self.client.force_login(self.user)
+        self.client.post(reverse('set_visibility'), {'visibility': 'open'})
+        first = m.Profile.objects.get(pk=self.profile.pk).first_published_at
+        self.assertIsNotNone(first)
+        self.client.post(reverse('set_visibility'), {'visibility': 'hidden'})
+        self.client.post(reverse('set_visibility'), {'visibility': 'open'})
+        self.assertEqual(m.Profile.objects.get(pk=self.profile.pk).first_published_at, first)
+
+    def test_verification_sets_verified_at(self):
+        from portman.services import verification
+        pending = User.objects.create_user('pending', 'p@example.com', PW, is_active=False)
+        self.assertIsNone(pending.profile.verified_at)
+        verification.mark_verified(pending)
+        pending.profile.refresh_from_db()
+        self.assertIsNotNone(pending.profile.verified_at)
+        stamp = pending.profile.verified_at
+        verification.mark_verified(pending)
+        pending.profile.refresh_from_db()
+        self.assertEqual(pending.profile.verified_at, stamp)
+
+    def test_turned_off_and_expired_link_is_not_reported_as_expired(self):
+        from django.contrib.auth.models import AnonymousUser
+        from portman.services import visibility
+        link = sharing.create_link(self.profile, timezone.now() - datetime.timedelta(days=1))
+        link.active = False
+        link.save()
+        access = visibility.decide(self.profile, AnonymousUser(), link.key, False, timezone.now())
+        self.assertFalse(access.expired)
+        self.assertFalse(access.full)
+
+    def test_expired_but_active_link_is_reported_as_expired(self):
+        from django.contrib.auth.models import AnonymousUser
+        from portman.services import visibility
+        link = sharing.create_link(self.profile, timezone.now() - datetime.timedelta(days=1))
+        access = visibility.decide(self.profile, AnonymousUser(), link.key, False, timezone.now())
+        self.assertTrue(access.expired)
+
+    def test_custom_expiry_of_today_is_rejected(self):
+        now = timezone.now()
+        with self.assertRaises(ValueError):
+            sharing.expiry_from_choice('custom', timezone.localdate(now), now)
+
+    def test_salary_currency_is_upper_cased(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('edit_profile'), {
+            'full_name': 'A', 'remote_preference': 'any', 'salary_currency': 'eur'})
+        self.assertEqual(m.Profile.objects.get(pk=self.profile.pk).salary_currency, 'EUR')
+
+    def test_new_project_images_go_to_the_end(self):
+        project = m.Project.objects.create(profile=self.profile, title='t', description='d',
+                                           tools_used='x', start_date=D(2020, 1, 1))
+        self.client.force_login(self.user)
+        for _ in range(3):
+            self.client.post(reverse('add_project_image'), {
+                'project': project.pk, 'image': SimpleUploadedFile('p.png', png_bytes(), 'image/png')})
+        self.assertEqual(list(project.images.values_list('position', flat=True)), [0, 1, 2])
+
+
+class RealCompletenessTests(TestCase):
+    def test_a_really_complete_profile_scores_100(self):
+        from portman.services.completeness import compute
+        user = User.objects.create_user('amy-lee', 'amy@example.com', PW)
+        p = user.profile
+        p.profile_picture, p.headline, p.bio, p.location = 'profiles/x.png', 'Dev', 'Bio', 'Paris'
+        p.github = 'https://github.com/amy'
+        p.save()
+        m.WorkExperience.objects.create(profile=p, company_name='A', position='B', start_date=D(2020, 1, 1))
+        m.Project.objects.create(profile=p, title='t', description='d', tools_used='x', start_date=D(2020, 1, 1))
+        m.Education.objects.create(user_profile=p, school_name='S', degree='D', start_date=2010, end_date=2014)
+        m.Skill.objects.create(profile=p, name='Py', level='Expert')
+        m.Certification.objects.create(profile=p, title='C', organization='O', issue_date=D(2021, 1, 1))
+        result = compute(p)
+        self.assertEqual(result.percent, 100)
+        self.assertEqual(result.suggestions, [])

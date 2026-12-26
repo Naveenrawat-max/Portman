@@ -30,13 +30,3 @@ class CompletenessTests(TestCase):
         keys = [s.key for s in after.suggestions]
         self.assertNotIn('skills', keys)
         self.assertNotIn('projects', keys)
-
-    def test_every_check_satisfied_is_100(self):
-        from portman.services import completeness
-        from unittest import mock
-        always = [completeness.Check(c.key, c.label, c.weight, lambda p, h: True, c.url_name)
-                  for c in completeness.CHECKS]
-        with mock.patch.object(completeness, 'CHECKS', always):
-            result = compute(self.profile)
-        self.assertEqual(result.percent, 100)
-        self.assertEqual(result.suggestions, [])

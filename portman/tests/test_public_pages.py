@@ -16,14 +16,6 @@ class PublicPrivacyTests(TestCase):
         self.profile.phone_number = '+15550001111'
         self.profile.save()
 
-    def open_profile(self):
-        Profile.objects.filter(pk=self.profile.pk).update(visibility='open')
-
-
-
-
-
-
     def test_dashboard_requires_login(self):
         resp = self.client.get(reverse('dashboard'))
         self.assertEqual(resp.status_code, 302)

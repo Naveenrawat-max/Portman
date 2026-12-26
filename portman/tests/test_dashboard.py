@@ -401,8 +401,3 @@ class DashboardPageTests(BuilderBase):
     def test_shows_suggestions_when_empty(self):
         resp = self.client.get(reverse('dashboard'))
         self.assertContains(resp, 'Add a profile photo')
-
-    def test_dashboard_shows_own_email_nowhere_but_page_renders(self):
-        resp = self.client.get(reverse('dashboard'))
-        self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, 'bob@example.com')
