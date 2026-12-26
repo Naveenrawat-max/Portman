@@ -1,6 +1,6 @@
 <div class="mt-4">
     <label for="{{ field.id_for_label }}" class="block text-sm font-medium text-gray-300 mb-1">{{ field.label }}</label>
-    <div class="flex items-center">{{ field }}</div>
+    <div class="flex items-center text-sm text-gray-300 [&>div]:w-full [&_label]:flex [&_label]:items-center [&_label]:gap-2 [&_label]:py-1">{{ field }}</div>
     {% if field.help_text %}<p class="text-xs text-gray-400 mt-1">{{ field.help_text }}</p>{% endif %}
     {% for error in field.errors %}<p class="text-red-400 text-sm mt-1">{{ error }}</p>{% endfor %}
 </div>

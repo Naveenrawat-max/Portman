@@ -11,34 +11,42 @@ The import form POSTs to "github_import" with hidden "username" and one "repo" p
 {% endcomment %}
 {% block title %}Import from GitHub - Portman{% endblock %}
 {% block content %}
-<div class="max-w-2xl mx-auto px-4 py-10 pt-24">
-    <a href="{% url 'dashboard' %}">Back to dashboard</a>
+<div class="max-w-2xl mx-auto px-4 py-10 pt-24 space-y-6">
+    <a href="{% url 'dashboard' %}" class="text-sm text-cyan-400 hover:text-cyan-300"><i class="fas fa-arrow-left mr-1"></i>Back to dashboard</a>
     {% include '_messages.html' %}
-    <h1 class="text-xl font-bold text-white">Import projects from GitHub</h1>
-    <form method="get" action="{% url 'github_import' %}">
-        {% for field in form %}{% include 'registration/_field.html' %}{% endfor %}
-        <button type="submit" class="btn-primary px-4 py-2 mt-3">Show repositories</button>
-    </form>
-    {% if error %}<p class="text-red-400" role="alert">{{ error }}</p>{% endif %}
+
+    <section class="glass p-6">
+        <h1 class="text-xl font-bold text-white">Import projects from GitHub</h1>
+        <form method="get" action="{% url 'github_import' %}">
+            {% for field in form %}{% include 'registration/_field.html' %}{% endfor %}
+            <button type="submit" class="btn-primary px-4 py-2 rounded-lg mt-3">Show repositories</button>
+        </form>
+        {% if error %}<p class="text-red-400 text-sm mt-3" role="alert">{{ error }}</p>{% endif %}
+    </section>
+
     {% if repos is not None %}
-    <p class="text-gray-400">You have {{ project_count }} of {{ max_projects }} projects.</p>
-    {% if repos %}
-    <form method="post" action="{% url 'github_import' %}">
-        {% csrf_token %}
-        <input type="hidden" name="username" value="{{ username }}">
-        {% for repo in repos %}
-        <label class="block text-gray-300 mt-3">
-            <input type="checkbox" name="repo" value="{{ repo.id }}"{% if repo.imported %} disabled{% endif %}>
-            <strong>{{ repo.name }}</strong>{% if repo.imported %} (already imported){% endif %}
-            <span class="block text-sm text-gray-400">{{ repo.description }}</span>
-            <span class="block text-sm text-gray-400">{{ repo.tools }}</span>
-        </label>
-        {% endfor %}
-        <button type="submit" class="btn-primary px-4 py-2 mt-4">Import selected</button>
-    </form>
-    {% else %}
-    <p class="text-gray-400">No public repositories of your own were found for {{ username }}.</p>
-    {% endif %}
+    <section class="glass p-6">
+        <p class="text-gray-400 text-sm mb-3">You have {{ project_count }} of {{ max_projects }} projects.</p>
+        {% if repos %}
+        <form method="post" action="{% url 'github_import' %}">
+            {% csrf_token %}
+            <input type="hidden" name="username" value="{{ username }}">
+            {% for repo in repos %}
+            <label class="glass-card p-4 mb-3 flex gap-3 items-start text-gray-300 {% if repo.imported %}opacity-60{% else %}cursor-pointer{% endif %}">
+                <input type="checkbox" name="repo" value="{{ repo.id }}" class="mt-1 h-4 w-4 rounded border-gray-500 text-cyan-500 focus:ring-cyan-500"{% if repo.imported %} disabled{% endif %}>
+                <span class="min-w-0 break-words">
+                    <strong class="text-white">{{ repo.name }}</strong>{% if repo.imported %} <span class="text-xs">(already imported)</span>{% endif %}
+                    <span class="block text-sm text-gray-400">{{ repo.description }}</span>
+                    <span class="block text-sm text-cyan-400">{{ repo.tools }}</span>
+                </span>
+            </label>
+            {% endfor %}
+            <button type="submit" class="btn-primary px-4 py-2 rounded-lg mt-1">Import selected</button>
+        </form>
+        {% else %}
+        <p class="text-gray-400 text-sm">No public repositories of your own were found for {{ username }}.</p>
+        {% endif %}
+    </section>
     {% endif %}
 </div>
 {% endblock %}

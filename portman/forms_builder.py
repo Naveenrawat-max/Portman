@@ -26,8 +26,11 @@ class OwnedForm(forms.ModelForm):
         self.profile = profile
         for field in self.fields.values():
             widget = field.widget
-            checkbox = isinstance(widget, (forms.CheckboxInput, forms.CheckboxSelectMultiple))
-            css = CHECK_CLASS if checkbox else FIELD_CLASS
+            # A checkbox list copies its class to the wrapper and every box, so it gets no sizing.
+            if isinstance(widget, forms.CheckboxSelectMultiple):
+                css = ''
+            else:
+                css = CHECK_CLASS if isinstance(widget, forms.CheckboxInput) else FIELD_CLASS
             widget.attrs['class'] = f"{widget.attrs.get('class', '')} {css}".strip()
             if isinstance(field, forms.URLField):
                 field.validators.append(rules.validate_http_url)
@@ -78,6 +81,7 @@ class ProjectForm(OwnedForm):
                                    'Other links are shown as a link.'}
         widgets = {'start_date': date_widget(), 'end_date': date_widget(),
                    'description': forms.Textarea(attrs={'rows': 3}),
+                   'tools_used': forms.Textarea(attrs={'rows': 2}),
                    'problem': forms.Textarea(attrs={'rows': 3}),
                    'approach': forms.Textarea(attrs={'rows': 3}),
                    'outcome': forms.Textarea(attrs={'rows': 3})}
