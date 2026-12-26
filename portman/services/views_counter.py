@@ -13,10 +13,11 @@ import re
 from django.conf import settings
 from django.core.cache import cache
 from django.db import IntegrityError, transaction
-from django.db.models import F, Sum
+from django.db.models import DateTimeField, F, Sum, Value
+from django.db.models.functions import Coalesce
 from django.utils import timezone
 
-from portman.models import DailyViewCount, ProfileView, ShareLinkOpen
+from portman.models import DailyViewCount, ProfileView, ShareLink, ShareLinkOpen
 
 from . import ratelimit
 
@@ -44,20 +45,46 @@ def visitor_hash(ip, user_agent, day):
     return hmac.new(_salt(), message, hashlib.sha256).hexdigest()
 
 
-def record_view(profile, request, today=None):
-    """Count this request if it is a new human visitor today. Returns True when counted."""
+def _visitor_today(request, today):
+    """(day, hash) for a countable request (a human GET), else None."""
     if request.method != 'GET':
-        return False
+        return None
     agent = request.META.get('HTTP_USER_AGENT', '')
     if is_bot(agent):
-        return False
+        return None
     today = today or timezone.localdate()
     _purge_if_due()
-    digest = visitor_hash(ratelimit.client_ip(request), agent, today)
+    return today, visitor_hash(ratelimit.client_ip(request), agent, today)
+
+
+def record_view(profile, request, today=None):
+    """Count this request if it is a new human visitor today. Returns True when counted."""
+    visitor = _visitor_today(request, today)
+    if visitor is None:
+        return False
+    today, digest = visitor
     try:
         with transaction.atomic():
             ProfileView.objects.create(profile=profile, day=today, visitor_hash=digest)
             _increment(profile, today)
+    except IntegrityError:
+        return False
+    return True
+
+
+def record_open(link, request, today=None):
+    """Note a visit through a private link, once per visitor per day. Returns True when counted."""
+    visitor = _visitor_today(request, today)
+    if visitor is None:
+        return False
+    today, digest = visitor
+    now = timezone.now()
+    try:
+        with transaction.atomic():
+            ShareLinkOpen.objects.create(link=link, day=today, visitor_hash=digest, opened_at=now)
+            ShareLink.objects.filter(pk=link.pk).update(
+                open_count=F('open_count') + 1, last_opened_at=now,
+                first_opened_at=Coalesce('first_opened_at', Value(now, output_field=DateTimeField())))
     except IntegrityError:
         return False
     return True
@@ -84,6 +111,15 @@ def safe_record_view(profile, request):
         return record_view(profile, request)
     except Exception:
         logger.exception('View counting failed for profile %s', profile.pk)
+        return False
+
+
+def safe_record_open(link, request):
+    """Never let open tracking break the page."""
+    try:
+        return record_open(link, request)
+    except Exception:
+        logger.exception('Open tracking failed for share link %s', link.pk)
         return False
 
 

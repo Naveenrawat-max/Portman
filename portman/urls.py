@@ -43,6 +43,7 @@ urlpatterns = [
     path('dashboard/share/', share.share, name='share'),
     path('dashboard/share/create/', share.share_create, name='share_create'),
     path('dashboard/share/<int:pk>/update/', share.share_update, name='share_update'),
+    path('dashboard/share/<int:pk>/details/', share.share_details, name='share_details'),
     path('dashboard/share/<int:pk>/disable/', share.share_disable, name='share_disable'),
     *section_urls(),
     path('dashboard/export-pdf/', export.export_pdf, name='export_pdf'),

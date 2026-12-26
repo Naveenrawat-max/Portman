@@ -1,7 +1,7 @@
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models.signals import m2m_changed, post_delete, post_save
+from django.db.models.signals import m2m_changed, post_delete, post_save, pre_delete
 from django.dispatch import receiver
 
 from .models import (
@@ -53,3 +53,16 @@ def same_profile_projects_only(sender, instance, action, model, pk_set, **kwargs
     """A skill or share link may only point at its own profile's projects (from either side)."""
     if action == 'pre_add' and model.objects.filter(pk__in=pk_set).exclude(profile_id=instance.profile_id).exists():
         raise ValidationError("Only your own projects can be picked.", code='foreign_project')
+
+
+@receiver(pre_delete, sender=Project)
+def remember_tailored_links(sender, instance, **kwargs):
+    instance._tailored_link_ids = list(instance.share_links.values_list('pk', flat=True))
+
+
+@receiver(post_delete, sender=Project)
+def turn_off_emptied_links(sender, instance, **kwargs):
+    """No selection means "all projects", so a link that lost its last one is turned off instead."""
+    ids = getattr(instance, '_tailored_link_ids', None)
+    if ids:
+        ShareLink.objects.filter(pk__in=ids, projects__isnull=True).update(active=False)

@@ -2,6 +2,7 @@
 import datetime
 import hmac
 
+from django.db import transaction
 from django.utils import timezone
 
 from ..models import ShareLink
@@ -41,8 +42,30 @@ def active_count(profile):
     return profile.share_links.filter(active=True).count()
 
 
-def create_link(profile, expires_at):
-    return ShareLink.objects.create(profile=profile, expires_at=expires_at)
+def create_link(profile, expires_at, label='', projects=()):
+    with transaction.atomic():
+        link = ShareLink.objects.create(profile=profile, expires_at=expires_at, label=label)
+        if projects:
+            link.projects.set(projects)
+    return link
+
+
+def update_details(link, label, projects):
+    """Rename a link and replace its project selection (empty = every project)."""
+    with transaction.atomic():
+        link.label = label
+        link.save(update_fields=['label'])
+        link.projects.set(projects)
+
+
+def selected_project_ids(link):
+    """Ids a tailored link is limited to, or None when it shows every project.
+
+    One query on an active link: if the link was turned off meanwhile (its last project was
+    deleted), the answer is "no projects", never "all of them".
+    """
+    ids = list(ShareLink.objects.filter(pk=link.pk, active=True).values_list('projects__pk', flat=True))
+    return None if ids == [None] else set(ids)
 
 
 def match_key(profile, supplied):

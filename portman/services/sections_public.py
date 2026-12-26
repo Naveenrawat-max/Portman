@@ -32,9 +32,15 @@ def job_preferences(profile):
     return prefs if any((prefs['open_to_work'], prefs['locations'], prefs['remote'], prefs['salary'])) else None
 
 
-def portfolio_sections(profile):
-    """List of (key, title, items); sections without items are left out. Fixed query count."""
-    projects = list(Project.objects.filter(profile=profile).prefetch_related('images'))
+def portfolio_sections(profile, project_ids=None):
+    """List of (key, title, items); sections without items are left out. Fixed query count.
+
+    `project_ids` (a tailored link) limits the projects shown; None means all of them.
+    """
+    query = Project.objects.filter(profile=profile).prefetch_related('images')
+    if project_ids is not None:
+        query = query.filter(pk__in=project_ids)
+    projects = list(query)
     featured = [p for p in projects if p.featured]
     others = [p for p in projects if not p.featured]
     by_key = {'featured_projects': featured, 'projects': others}
