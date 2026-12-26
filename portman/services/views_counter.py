@@ -11,6 +11,7 @@ import logging
 import re
 
 from django.conf import settings
+from django.core.cache import cache
 from django.db import IntegrityError, transaction
 from django.db.models import F, Sum
 from django.utils import timezone
@@ -22,10 +23,12 @@ from . import ratelimit
 logger = logging.getLogger(__name__)
 
 BOT_RE = re.compile(
-    r'bot|crawl|spider|slack|facebookexternalhit|preview|fetch|curl|wget|python|httpclient|'
-    r'monitor|headless|scrape|embedly|whatsapp|telegram|discord|twitter|linkedin|pinterest',
+    r'bot|crawl|spider|slackbot|slack-imgproxy|facebookexternalhit|facebot|preview|fetch|curl|wget|'
+    r'python|httpclient|monitor|headless|scrape|embedly|whatsapp|pinterest/|linkedinbot|twitterbot',
     re.IGNORECASE)
 HASH_TTL = datetime.timedelta(hours=24)
+PURGE_EVERY = 3600
+PURGE_CACHE_KEY = 'views:hash-purge'
 
 
 def is_bot(user_agent):
@@ -49,6 +52,7 @@ def record_view(profile, request, today=None):
     if is_bot(agent):
         return False
     today = today or timezone.localdate()
+    _purge_if_due()
     digest = visitor_hash(ratelimit.client_ip(request), agent, today)
     try:
         with transaction.atomic():
@@ -57,6 +61,15 @@ def record_view(profile, request, today=None):
     except IntegrityError:
         return False
     return True
+
+
+def _purge_if_due():
+    """Delete expired hashes at most once an hour (cache.add is the guard); never breaks counting."""
+    try:
+        if cache.add(PURGE_CACHE_KEY, 1, PURGE_EVERY):
+            purge_old_hashes()
+    except Exception:
+        logger.exception('Opportunistic view-hash purge failed')
 
 
 def _increment(profile, day):

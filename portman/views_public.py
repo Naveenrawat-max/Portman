@@ -3,7 +3,7 @@ from django.contrib.auth.models import AnonymousUser
 from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
 from django.shortcuts import render
 from django.utils import timezone
-from django.utils.cache import add_never_cache_headers
+from django.utils.cache import add_never_cache_headers, patch_cache_control
 from django.views.decorators.http import require_safe
 
 from .models import Profile
@@ -21,13 +21,22 @@ def _countable(request, viewer, profile, access):
     return request.method == 'GET' and not access.preview and not _is_owner(viewer, profile)
 
 
+def _redirect(request, target):
+    """Permanent redirect, but cached briefly so a returning old name cannot loop for months."""
+    response = HttpResponsePermanentRedirect(target)
+    patch_cache_control(response, max_age=3600, private=True)
+    if request.GET.get('k'):
+        response['Referrer-Policy'] = 'no-referrer'
+    return response
+
+
 def _old_username_redirect(request, username):
     """301 from an old username to the current one while the redirect is active."""
     old = username_change.find_redirect(username)
     if old is None or not old.profile.user.is_active:
         raise Http404
     query = request.META.get('QUERY_STRING')
-    return HttpResponsePermanentRedirect(f'/{old.profile.username}/' + (f'?{query}' if query else ''))
+    return _redirect(request, f'/{old.profile.username}/' + (f'?{query}' if query else ''))
 
 
 def _apply_headers(response, access):
@@ -46,7 +55,7 @@ def public_profile(request, username):
     if username != username.lower():
         query = request.META.get('QUERY_STRING')
         target = f'/{username.lower()}/' + (f'?{query}' if query else '')
-        return HttpResponsePermanentRedirect(target)
+        return _redirect(request, target)
     profile = Profile.objects.select_related('user').filter(username=username, user__is_active=True).first()
     if profile is None:
         return _old_username_redirect(request, username)

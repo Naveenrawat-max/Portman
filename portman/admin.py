@@ -62,25 +62,25 @@ class ProfileAdmin(admin.ModelAdmin):
     list_filter = ('visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
     actions = ['hide_profiles', 'unlock_profiles', 'suspend_accounts', 'unsuspend_accounts']
 
-    @admin.action(description='Hide selected profiles and lock them')
+    @admin.action(permissions=['change'], description='Hide selected profiles and lock them')
     def hide_profiles(self, request, queryset):
         for profile in queryset:
             moderation.hide_profile(profile)
         self.message_user(request, f'Hid and locked {queryset.count()} profile(s).')
 
-    @admin.action(description='Unlock selected profiles (owner may reopen)')
+    @admin.action(permissions=['change'], description='Unlock selected profiles (owner may reopen)')
     def unlock_profiles(self, request, queryset):
         for profile in queryset:
             moderation.unlock_profile(profile)
         self.message_user(request, f'Unlocked {queryset.count()} profile(s).')
 
-    @admin.action(description='Suspend the accounts of selected profiles')
+    @admin.action(permissions=['change'], description='Suspend the accounts of selected profiles')
     def suspend_accounts(self, request, queryset):
         for profile in queryset.select_related('user'):
             moderation.suspend_user(profile.user)
         self.message_user(request, f'Suspended {queryset.count()} account(s).')
 
-    @admin.action(description='Unsuspend the accounts of selected profiles')
+    @admin.action(permissions=['change'], description='Unsuspend the accounts of selected profiles')
     def unsuspend_accounts(self, request, queryset):
         done = sum(moderation.unsuspend_user(p.user) for p in queryset.select_related('user'))
         skipped = queryset.count() - done
@@ -154,17 +154,17 @@ class ReportAdmin(admin.ModelAdmin):
     def short_details(self, obj):
         return obj.details[:60]
 
-    @admin.action(description='Mark selected reports resolved')
+    @admin.action(permissions=['change'], description='Mark selected reports resolved')
     def mark_resolved(self, request, queryset):
         self.message_user(request, f'Resolved {queryset.update(resolved=True)} report(s).')
 
-    @admin.action(description='Hide reported profiles and lock them (resolves reports)')
+    @admin.action(permissions=['change'], description='Hide reported profiles and lock them (resolves reports)')
     def hide_reported_profiles(self, request, queryset):
         for report in queryset.select_related('profile'):
             moderation.hide_profile(report.profile)
         self.message_user(request, f'Hid {queryset.update(resolved=True)} reported profile(s).')
 
-    @admin.action(description='Suspend reported accounts (resolves reports)')
+    @admin.action(permissions=['change'], description='Suspend reported accounts (resolves reports)')
     def suspend_reported_accounts(self, request, queryset):
         for report in queryset.select_related('profile__user'):
             moderation.suspend_user(report.profile.user)
