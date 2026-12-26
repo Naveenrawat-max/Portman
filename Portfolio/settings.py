@@ -241,3 +241,25 @@ else:
 
 # Verification links stay valid for 24 hours.
 EMAIL_VERIFICATION_MAX_AGE = 24 * 60 * 60
+
+
+# ---------------------   LOGGING  ----------------
+# Everything goes to stderr (the Render log). Without this a production 500 leaves no
+# traceback: Django only mails django.request errors to ADMINS, and none are set.
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'plain': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'console': {'class': 'logging.StreamHandler', 'formatter': 'plain'},
+    },
+    'root': {'handlers': ['console'], 'level': 'WARNING'},
+    'loggers': {
+        'portman': {'handlers': ['console'], 'level': 'INFO', 'propagate': False},
+        # ERROR level includes the traceback of every unhandled 500.
+        'django.request': {'handlers': ['console'], 'level': 'ERROR', 'propagate': False},
+        'django.security': {'handlers': ['console'], 'level': 'WARNING', 'propagate': False},
+    },
+}
