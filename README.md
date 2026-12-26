@@ -57,6 +57,7 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 | `TRUSTED_PROXY_COUNT` | `1` if `BEHIND_PROXY` else `0` | Proxies in front of the app, for the client IP used by rate limits and view counts. |
 | `DB_SSL_REQUIRE` | `True` | Require SSL for non-SQLite databases. Set `False` for a local Postgres without SSL. |
 | `CONTACT_EMAIL` | empty | Address shown on the privacy and terms pages for data requests. |
+| `CRON_TOKEN` | empty (off) | Secret for `/tasks/keepalive`, at least 20 characters. See "Staying awake on free plans". |
 | `SECURE_HSTS_SECONDS` | `31536000` (production) | Lower while first rolling out HTTPS. |
 | `EMAIL_HOST` | empty (console backend) | Set to enable SMTP. |
 | `EMAIL_PORT` / `EMAIL_HOST_USER` / `EMAIL_HOST_PASSWORD` / `EMAIL_USE_TLS` | 587 / empty / empty / `True` | SMTP settings. |
@@ -68,22 +69,38 @@ Tests use SQLite, a local-memory cache and a temporary `MEDIA_ROOT`; they must l
 - Build command:
 
   ```
-  pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py createcachetable
+  pip install -r requirements.txt && python manage.py collectstatic --noinput && python manage.py migrate --noinput && python manage.py createcachetable && python manage.py sync_media
   ```
 
   `createcachetable` is required: rate limits and view de-duplication use the shared
   database cache (`portman_cache_table`) so all workers agree. It is idempotent.
-- Start command: `gunicorn Portfolio.wsgi:application --workers 3 --timeout 60`
-  (several workers so one slow PDF export cannot stall the site; the rate limits and the
+- Start command: `gunicorn Portfolio.wsgi:application --workers 2 --threads 4 --timeout 60`
+  (two workers fit the free plan's 512 MB, and threads keep one slow request from stalling the site; the rate limits and the
   database cache are shared between workers).
 - Set the environment variables above (at least `SECRET_KEY`, `POSTGRES_URL`, `SITE_URL`,
   `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, and `EMAIL_*` for real mail).
-- Attach a persistent disk and mount it at the `media/` directory (uploads are written there
-  and served by the app at `/media/`). Without a disk, uploads vanish on every deploy.
+- Uploaded pictures need somewhere permanent: use Supabase Storage (below), or attach a
+  persistent disk at `media/`. With neither, uploads vanish whenever the service restarts.
 - `staticfiles/` is build output (git-ignored); the compiled Tailwind CSS in
   `theme/static/css/dist/styles.css` is committed, so no Node build is needed on the server.
   After changing templates with new Tailwind classes run `npm run build` in `theme/static_src`
   locally and commit the result.
+
+### Pictures in Supabase Storage (free plan)
+
+1. In Supabase open **Storage**, create a bucket named `media` and switch **Public bucket** on.
+2. In **Storage** settings, find the S3 connection: copy the **endpoint** and **region**, and create
+   an **access key**. The secret is shown once. These keys can change every file, so keep them
+   only in the host's environment.
+3. Set all five variables (a partial set stops the app at startup):
+   `SUPABASE_S3_ENDPOINT`, `SUPABASE_S3_REGION`, `SUPABASE_S3_ACCESS_KEY_ID`,
+   `SUPABASE_S3_SECRET_ACCESS_KEY`, `SUPABASE_BUCKET=media`.
+4. Keep `&& python manage.py sync_media` at the end of the build command. It copies pictures that
+   are still only in `media/` in the repository, under the same names, and skips ones already there.
+
+Visitors load pictures straight from Supabase and count against its 5 GB cached and 5 GB uncached
+egress a month. Uploads are scaled down (profile photos 800 px, project images 1280 px) and browsers
+keep them for a week. Without these variables the app uses the local `media/` folder.
 
 ### Verify the client IP header on Render (`TRUSTED_PROXY_COUNT`)
 
@@ -114,17 +131,46 @@ value degrades to coarse limits rather than an error.
 | `python manage.py clearsessions` | Removes expired database sessions. |
 | `python manage.py purge_cache` | Deletes expired rows from `portman_cache_table`. The database cache only drops a row when its exact key is read again, so rate-limit entries would otherwise stay long after they expire. |
 
-On Render add three cron jobs with the same build and env as the web service, for example
-`0 3 * * * python manage.py purge_cache` (and likewise for the other two).
+You do not need to schedule these yourself: `/tasks/keepalive` (below) runs all three, at most once
+every 20 hours.
+
+### Staying awake on free plans
+
+A free Render web service sleeps after 15 minutes without a visit, and a free Supabase project
+pauses after about a week without database activity. Two tiny URLs deal with both:
+
+- `/healthz` answers `ok` without touching the database, sessions or storage.
+- `/tasks/keepalive` reads one row from the database and runs the cleanups above. It answers 404
+  without the token and 503 if the database or a cleanup fails.
+
+Set it up once:
+
+1. Make a token with `python -c "import secrets; print(secrets.token_urlsafe(32))"` and set it as
+   `CRON_TOKEN` in the Render environment.
+2. At [cron-job.org](https://cron-job.org) create job A: `GET https://YOUR-APP/healthz` every 10 minutes.
+3. Create job B: `https://YOUR-APP/tasks/keepalive` every 8 hours, with the request header
+   `Authorization: Bearer YOUR_CRON_TOKEN`. Never put the token in the URL.
+4. Turn on failure emails for both jobs.
+
+Backup (optional): the `keepalive` GitHub workflow runs `scripts/keepalive.py` every 6 hours. In the
+repository settings add the variable `SITE_URL` and the secret `CRON_TOKEN`.
+
+Keep these jobs pointed at those two URLs only. Pinging a page, image or file makes the server read
+from Supabase every time and can use up the free egress quota.
+
+Limits to know:
+
+- Supabase does not guarantee that automated requests stop it pausing a free project.
+- Render gives 750 free instance hours per workspace per month: enough for one always-on service only.
+- GitHub schedules can be delayed, and are disabled after 60 days without repository activity.
 
 ### Link previews (no cron job)
 
 The web process refreshes pending and stale previews (older than 14 days, 20 per run) and purges ones no
 profile has linked for a day. It starts this in the background after a request, at most once an hour.
 
-**Do not run `refresh_link_previews` as a separate Render cron job.** Preview images are files in `media/`
-on the web service's disk, which a cron job cannot reach: it would record images that do not exist there.
-The command remains for manual use in the web service's shell.
+**Do not run `refresh_link_previews` as a separate Render cron job.** With local storage, preview images are files on
+the web service's disk, which a cron job cannot reach. The command remains for manual use.
 
 **Outbound HTTP:** the server itself fetches the pages candidates link to (link previews). Requests
 go only to public addresses on ports 80/443 (never to this site), are made in the background (never while
@@ -183,7 +229,7 @@ admin and run `migrate` again.
 
 - Take a `pg_dump` of the database daily (for example `pg_dump -Fc "$POSTGRES_URL" > portman-$(date +%F).dump`),
   keep 7 days, and copy the dumps off the host.
-- Back up the `media/` disk the same way (daily snapshot or `rsync`).
+- Back up pictures too (the Supabase bucket, or the `media/` disk).
 - Test a restore regularly: `createdb restore_test && pg_restore -d restore_test portman-YYYY-MM-DD.dump`,
   then point a local `POSTGRES_URL` at it and open the app. An untested backup is not a backup.
 
@@ -191,7 +237,7 @@ admin and run `migrate` again.
 
 - PDF export uses built-in Latin fonts only. Names in CJK, Cyrillic, Arabic and similar
   scripts render as boxes. Bundle a Unicode TTF font.
-- Uploaded media lives on the local disk and is served by the app. Move to object storage
+- Without Supabase Storage, media lives on the local disk and is served by the app; move to object storage
   (S3 compatible) with signed or CDN URLs.
 - Media file names are random but public: anyone who knows a URL can fetch the file, also
   for hidden profiles. Use private storage with expiring URLs.

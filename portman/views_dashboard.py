@@ -15,7 +15,7 @@ from .forms_builder import ProfileEditForm
 from .models import Profile, Project, ProjectImage
 from .sections import BY_KEY, SECTIONS
 from .services import completeness, link_previews, ordering, ratelimit, views_counter
-from .services.images import process_image
+from .services.images import PROJECT_DIMENSION, process_image
 
 UPLOAD_LIMIT = 30      # project images per user per hour
 UPLOAD_WINDOW = 3600
@@ -214,7 +214,7 @@ def add_project_image(request):
         if upload is None:
             raise ValidationError('Choose an image to upload.')
         rules.validate_image_count(project.images.count())
-        image = process_image(upload)
+        image = process_image(upload, PROJECT_DIMENSION)
     except ValidationError as exc:
         messages.error(request, ' '.join(exc.messages))
         return redirect('dashboard')

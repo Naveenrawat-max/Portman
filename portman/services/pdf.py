@@ -7,7 +7,7 @@ import io
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from urllib.parse import unquote, urlparse
+from urllib.parse import quote, unquote, urlparse
 
 from django.conf import settings
 from django.template.loader import render_to_string
@@ -15,6 +15,7 @@ from PIL import Image
 from xhtml2pdf import pisa
 from xhtml2pdf.config.resources import ResourceAccessPolicy
 
+from . import media
 from ..sections import SECTIONS
 from .images import ALLOWED_FORMATS, MAX_PIXELS
 
@@ -100,8 +101,13 @@ def _photo(profile, options):
     if not (options.include_photo and options.template in PHOTO_TEMPLATES
             and profile.profile_picture):
         return None
-    url = profile.profile_picture.url
-    path = link_callback(url, '')
+    picture = profile.profile_picture
+    if media.is_local(picture):
+        url = picture.url
+        path = link_callback(url, '')
+    else:
+        url = media.CACHE_URL + quote(picture.name)
+        path = media.local_path(picture)
     if path is None:
         return None
     try:
@@ -159,7 +165,8 @@ def link_callback(uri, rel):
         return None
     path = unquote(parsed.path)
     for url, root in (('/' + settings.MEDIA_URL.strip('/') + '/', settings.MEDIA_ROOT),
-                      ('/' + settings.STATIC_URL.strip('/') + '/', settings.STATIC_ROOT)):
+                      ('/' + settings.STATIC_URL.strip('/') + '/', settings.STATIC_ROOT),
+                      (media.CACHE_URL, settings.MEDIA_CACHE_ROOT)):
         if root and path.startswith(url):
             candidate = os.path.realpath(os.path.join(root, path[len(url):]))
             if _within(candidate, root) and os.path.isfile(candidate):
@@ -169,7 +176,8 @@ def link_callback(uri, rel):
 
 def resource_policy():
     """Strict policy: no network, local reads only inside the font, media and static folders."""
-    roots = [Path(FONT_DIR)] + [Path(r) for r in (settings.MEDIA_ROOT, settings.STATIC_ROOT) if r]
+    roots = [Path(FONT_DIR)] + [Path(r) for r in (settings.MEDIA_ROOT, settings.STATIC_ROOT,
+                                               settings.MEDIA_CACHE_ROOT) if r]
     return ResourceAccessPolicy(allow_remote=False, allow_private_networks=False, base_dir=roots[0],
                                 extra_roots=tuple(roots[1:]), allow_local_outside_base=False)
 

@@ -1,7 +1,7 @@
 """Serve uploaded media from MEDIA_ROOT.
 
-Fine for a single-instance deploy with a persistent disk; move to object
-storage (see README, known v2 list) before scaling out.
+Used for local storage (and pictures that are part of the repository). With Supabase Storage
+configured, pages link to the bucket directly and do not come through here.
 """
 from django.conf import settings
 from django.views.decorators.http import require_GET

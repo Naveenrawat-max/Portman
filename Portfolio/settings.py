@@ -12,9 +12,12 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import tempfile
 import sys
 import dj_database_url
 from decouple import config
+
+from Portfolio.storage_config import supabase_storage
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -32,6 +35,9 @@ TESTING = 'test' in sys.argv
 
 # Shown on the privacy and terms pages as the place to send data requests.
 CONTACT_EMAIL = config('CONTACT_EMAIL', default='')
+
+# Secret for /tasks/keepalive (the outside scheduler). Unset or under 20 characters = turned off.
+CRON_TOKEN = config('CRON_TOKEN', default='').strip()
 
 # Public base URL used in emails (verification links etc.)
 SITE_URL = config('SITE_URL', default='http://localhost:8000').rstrip('/')
@@ -65,6 +71,7 @@ INTERNAL_IPS = [
 ]
 
 MIDDLEWARE = [
+    'portman.health.HealthCheckMiddleware',   # first: /healthz touches nothing else
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
@@ -72,6 +79,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    'portman.storage.StorageErrorMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 
 ]
@@ -187,6 +195,16 @@ STORAGES = {
     'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
     'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
 }
+# Where downloaded copies of stored pictures are kept for PDF export and blurring.
+MEDIA_CACHE_ROOT = os.path.join(tempfile.gettempdir(), 'portman-media')
+
+# ---------------------   PICTURE STORAGE (SUPABASE)  ----------------
+# Set all five to keep uploads in a public Supabase Storage bucket; leave all empty to use media/.
+_SUPABASE_NAMES = ('SUPABASE_S3_ENDPOINT', 'SUPABASE_S3_REGION', 'SUPABASE_S3_ACCESS_KEY_ID',
+                   'SUPABASE_S3_SECRET_ACCESS_KEY', 'SUPABASE_BUCKET')
+_supabase = {name: config(name, default='').strip() for name in _SUPABASE_NAMES}
+if any(_supabase.values()) and not TESTING:
+    STORAGES['default'] = supabase_storage(_supabase)
 # ---------------------   AUTHENTICATION  ----------------
 LOGIN_URL='login'
 LOGIN_REDIRECT_URL='dashboard'

@@ -9,7 +9,10 @@ from PIL import ExifTags, Image, ImageOps, UnidentifiedImageError
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_DIMENSION = 2400
-MAX_PIXELS = 25_000_000   # decode budget: bigger images are rejected before pixels are loaded
+_decode_lock = threading.Lock()
+PROFILE_DIMENSION = 800    # photos are shown small; smaller files cost less storage traffic
+PROJECT_DIMENSION = 1280
+MAX_PIXELS = 16_000_000   # decode budget: bigger images are rejected before pixels are loaded
 # Pillow format -> (extension, save kwargs)
 FORMATS = {
     'JPEG': ('jpg', {'quality': 85, 'optimize': True}),
@@ -47,10 +50,10 @@ def _open_verified(data, formats=ALLOWED_FORMATS, max_pixels=MAX_PIXELS):
     return fmt, img
 
 
-def _clean_copy(img, fmt):
-    """Apply EXIF orientation, bound the size, and copy pixels only (no metadata)."""
+def _clean_copy(img, fmt, max_dimension=MAX_DIMENSION):
+    """Bound the size, apply EXIF orientation, and copy pixels only (no metadata)."""
+    img.thumbnail((max_dimension, max_dimension))   # first: rotating a full-size image doubles memory
     img = ImageOps.exif_transpose(img)
-    img.thumbnail((MAX_DIMENSION, MAX_DIMENSION))
     if fmt == 'JPEG' and img.mode != 'RGB':
         img = img.convert('RGB')
     elif img.mode not in ('RGB', 'RGBA', 'L', 'LA'):
@@ -60,18 +63,19 @@ def _clean_copy(img, fmt):
     return clean
 
 
-def process_image(upload):
+def process_image(upload, max_dimension=MAX_DIMENSION):
     """Validate an UploadedFile and return a re-encoded ContentFile with a random name."""
-    fmt, img = _open_verified(_read(upload))
-    ext, kwargs = FORMATS[fmt]
-    out = io.BytesIO()
-    _clean_copy(img, fmt).save(out, fmt, **kwargs)
+    data = _read(upload)
+    with _decode_lock:   # one large picture in memory at a time
+        fmt, img = _open_verified(data)
+        ext, kwargs = FORMATS[fmt]
+        out = io.BytesIO()
+        _clean_copy(img, fmt, max_dimension).save(out, fmt, **kwargs)
     return ContentFile(out.getvalue(), name=f'{uuid.uuid4().hex}.{ext}')
 
 
 PREVIEW_WIDTH = 600
 PREVIEW_MAX_PIXELS = 6_000_000
-_preview_decode_lock = threading.Lock()
 PREVIEW_FORMATS = ALLOWED_FORMATS + ('GIF',)   # link previews also accept a (first-frame) GIF
 
 
@@ -82,7 +86,7 @@ def make_preview_thumbnail(data):
     The cap is lower and only one image is decoded at a time, so memory stays bounded.
     Raises ValidationError for anything that is not a usable image.
     """
-    with _preview_decode_lock:
+    with _decode_lock:
         _, img = _open_verified(data, PREVIEW_FORMATS, PREVIEW_MAX_PIXELS)
         # Shrink before rotating (less memory); EXIF orientations 5-8 swap width and height.
         box = (PREVIEW_WIDTH, PREVIEW_WIDTH * 4)
