@@ -2,6 +2,7 @@
 import re
 
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 
 USERNAME_RE = re.compile(r'^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$')
 USERNAME_MIN, USERNAME_MAX = 3, 30
@@ -34,6 +35,18 @@ MAX_FEATURED_PROJECTS = 3
 MAX_PROJECT_IMAGES = 6
 MAX_CUSTOM_LINKS = 5
 ALLOWED_URL_SCHEMES = ('http', 'https')
+YEAR_MIN, YEAR_MAX = 1950, 2100
+_http_url = URLValidator(schemes=ALLOWED_URL_SCHEMES)
+
+
+def validate_http_url(value):
+    """Only http and https links (no ftp, javascript, data ...)."""
+    _http_url(value)
+
+
+def validate_year(value):
+    if value is not None and not (YEAR_MIN <= value <= YEAR_MAX):
+        raise ValidationError(f'Enter a year between {YEAR_MIN} and {YEAR_MAX}.', code='year_range')
 
 
 def validate_date_range(start, end):

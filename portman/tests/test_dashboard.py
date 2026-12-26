@@ -288,13 +288,6 @@ class ProjectImageTests(BuilderBase):
         import os
         self.assertFalse(os.path.exists(path))
 
-    def test_legacy_gallery_route_still_works(self):
-        resp = self.client.post(reverse('add_gallery_image'), {
-            'project': self.project.pk,
-            'image': SimpleUploadedFile('p.jpg', make_image(), 'image/jpeg')})
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(self.project.images.count(), 1)
-
     def test_reorder_images(self):
         self.upload(); self.upload()
         first, second = list(self.project.images.all())
@@ -395,5 +388,7 @@ class DashboardPageTests(BuilderBase):
         resp = self.client.get(reverse('dashboard'))
         self.assertContains(resp, 'Add a profile photo')
 
-    def test_no_email_shown_to_others_stays_ok(self):
-        self.assertEqual(self.client.get(reverse('dashboard')).status_code, 200)
+    def test_dashboard_shows_own_email_nowhere_but_page_renders(self):
+        resp = self.client.get(reverse('dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotContains(resp, 'bob@example.com')

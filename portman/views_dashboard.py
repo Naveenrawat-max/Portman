@@ -26,19 +26,19 @@ def _project_image(profile, pk):
     return get_object_or_404(ProjectImage, pk=pk, project__profile=profile)
 
 
-def _delete_stored_file(field_file):
-    if field_file:
-        field_file.storage.delete(field_file.name)
-
-
 # --- Dashboard page ---------------------------------------------------------
+def _items(section, profile):
+    items = section.items(profile)
+    return items.prefetch_related('images') if section.key == 'project' else items
+
+
 @login_required
 def dashboard(request):
     profile = _profile(request)
     return render(request, 'dashboard/index.html', {
         'profile': profile,
         'completeness': completeness.compute(profile),
-        'sections': [(s, s.items(profile)) for s in SECTIONS],
+        'sections': [(s, _items(s, profile)) for s in SECTIONS],
         'max_images': rules.MAX_PROJECT_IMAGES,
     })
 
@@ -147,7 +147,7 @@ def section_move(request, key, pk):
 def add_project_image(request):
     profile = _profile(request)
     project = get_object_or_404(Project, pk=_int_or_none(request.POST.get('project')), profile=profile)
-    upload = request.FILES.get('image') or request.FILES.get('gallery_image')
+    upload = request.FILES.get('image')
     try:
         if upload is None:
             raise ValidationError('Choose an image to upload.')
@@ -167,7 +167,6 @@ def add_project_image(request):
 @require_POST
 def delete_project_image(request, pk):
     image = _project_image(_profile(request), pk)
-    _delete_stored_file(image.image)
     image.delete()
     messages.success(request, 'Image removed.')
     return redirect('dashboard')

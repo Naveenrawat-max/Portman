@@ -19,7 +19,7 @@
     </div>
     {% endfor %}
 </div>
-{% if item.images.count < max_images %}
+{% if item.images|length < max_images %}
 <form method="post" action="{% url 'add_project_image' %}" enctype="multipart/form-data" class="mt-3 flex flex-wrap items-center gap-2 text-sm">
     {% csrf_token %}
     <input type="hidden" name="project" value="{{ item.pk }}">

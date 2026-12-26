@@ -34,7 +34,6 @@ urlpatterns = [
     path('dashboard/visibility/', dashboard.set_visibility, name='set_visibility'),
     path('dashboard/edit-profile/', dashboard.edit_profile, name='edit_profile'),
     path('dashboard/project-image/add/', dashboard.add_project_image, name='add_project_image'),
-    path('dashboard/add-gallery-image/', dashboard.add_project_image, name='add_gallery_image'),
     path('dashboard/project-image/<int:pk>/delete/', dashboard.delete_project_image, name='delete_project_image'),
     path('dashboard/project-image/<int:pk>/move/', dashboard.move_project_image, name='move_project_image'),
     path('dashboard/share/', share.share, name='share'),

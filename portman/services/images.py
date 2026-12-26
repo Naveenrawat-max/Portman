@@ -8,6 +8,7 @@ from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_DIMENSION = 2400
+MAX_PIXELS = 25_000_000   # decode budget: bigger images are rejected before pixels are loaded
 # Pillow format -> (extension, save kwargs)
 FORMATS = {
     'JPEG': ('jpg', {'quality': 85, 'optimize': True}),
@@ -29,8 +30,12 @@ def _open_verified(data):
     try:
         probe = Image.open(io.BytesIO(data))
         fmt = probe.format
+        if probe.width * probe.height > MAX_PIXELS:
+            raise ValidationError('Image dimensions are too large.', code='image_pixels')
         probe.verify()
         img = Image.open(io.BytesIO(data))
+        if img.width * img.height > MAX_PIXELS:
+            raise ValidationError('Image dimensions are too large.', code='image_pixels')
         img.load()
     except (UnidentifiedImageError, OSError, SyntaxError, ValueError, Image.DecompressionBombError):
         raise ValidationError(INVALID, code='image_invalid')

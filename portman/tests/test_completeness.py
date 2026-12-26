@@ -32,7 +32,7 @@ class CompletenessTests(TestCase):
     def test_every_check_satisfied_is_100(self):
         from portman.services import completeness
         from unittest import mock
-        always = [completeness.Check(c.key, c.label, c.weight, lambda p: True, c.url_name)
+        always = [completeness.Check(c.key, c.label, c.weight, lambda p, h: True, c.url_name)
                   for c in completeness.CHECKS]
         with mock.patch.object(completeness, 'CHECKS', always):
             result = compute(self.profile)

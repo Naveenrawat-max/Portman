@@ -2,7 +2,6 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
-from django.core.validators import URLValidator
 
 from . import validators as rules
 from .models import (
@@ -13,7 +12,6 @@ from .services.images import process_image
 FIELD_CLASS = ('w-full px-3 py-2 text-gray-300 bg-gray-700 rounded-lg focus:outline-none '
                'focus:ring-2 focus:ring-cyan-500 transition-colors duration-300')
 CHECK_CLASS = 'h-4 w-4 rounded border-gray-500 text-cyan-500 focus:ring-cyan-500'
-SAFE_URL = URLValidator(schemes=rules.ALLOWED_URL_SCHEMES)
 
 
 def date_widget():
@@ -30,6 +28,8 @@ class OwnedForm(forms.ModelForm):
             widget = field.widget
             css = CHECK_CLASS if isinstance(widget, forms.CheckboxInput) else FIELD_CLASS
             widget.attrs['class'] = f"{widget.attrs.get('class', '')} {css}".strip()
+            if isinstance(field, forms.URLField):
+                field.validators.append(rules.validate_http_url)
 
     range_fields = None   # (start_field, end_field) to enforce "end not before start"
 
@@ -93,6 +93,14 @@ class EducationForm(OwnedForm):
                    'end_date': forms.NumberInput(attrs={'min': 1950, 'max': 2100}),
                    'description': forms.Textarea(attrs={'rows': 3})}
 
+    def clean_start_date(self):
+        rules.validate_year(self.cleaned_data.get('start_date'))
+        return self.cleaned_data.get('start_date')
+
+    def clean_end_date(self):
+        rules.validate_year(self.cleaned_data.get('end_date'))
+        return self.cleaned_data.get('end_date')
+
 
 class SkillForm(OwnedForm):
     class Meta:
@@ -133,11 +141,6 @@ class CustomLinkForm(OwnedForm):
     class Meta:
         model = CustomLink
         fields = ['label', 'url']
-
-    def clean_url(self):
-        url = self.cleaned_data['url']
-        SAFE_URL(url)
-        return url
 
     def clean(self):
         cleaned = super().clean()
