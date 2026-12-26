@@ -95,14 +95,17 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'Portfolio.wsgi.application'
 
-#---------------------   COOKIES  ----------------
-# Use cookies instead of database for session storage
-SESSION_ENGINE = 'django.contrib.sessions.backends.signed_cookies'
+#---------------------   SESSIONS  ----------------
+# Server-side (database) sessions so they can be revoked: password change,
+# suspension or `Session.objects.all().delete()` log users out everywhere.
+# Purge expired rows periodically with `python manage.py clearsessions`.
+SESSION_ENGINE = 'django.contrib.sessions.backends.db'
+SESSION_COOKIE_AGE = 14 * 24 * 60 * 60   # server-side lifetime: 14 days
 
 # Set a custom session cookie name
 SESSION_COOKIE_NAME = 'user_session'
 
-# Make the session expire when the user logs out
+# Cookie is dropped when the browser closes
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True  
 
 # Security settings
@@ -189,7 +192,14 @@ BEHIND_PROXY = config('BEHIND_PROXY', default=True, cast=bool)
 if _SECURE and BEHIND_PROXY:
     # Render and similar hosts terminate TLS and set X-Forwarded-Proto.
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600 if _SECURE else 0, cast=int)
+# One year of HSTS in production. Lower via env while first rolling out HTTPS.
+# SECURE_HSTS_INCLUDE_SUBDOMAINS / PRELOAD stay off: they are irreversible-ish
+# and unsafe on a shared *.onrender.com domain (documented in the README).
+SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000 if _SECURE else 0, cast=int)
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'same-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
 CSRF_TRUSTED_ORIGINS = [
     o.strip() for o in config('CSRF_TRUSTED_ORIGINS', default='').split(',') if o.strip()
 ]
