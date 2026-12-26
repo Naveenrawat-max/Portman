@@ -108,7 +108,7 @@ class KeepaliveTests(TestCase):
             self.call()
             self.call()
         self.assertEqual([c.args[0] for c in command.call_args_list],
-                         ['purge_view_hashes', 'clearsessions', 'purge_cache'])
+                         ['purge_view_hashes', 'clearsessions', 'purge_cache', 'retry_deletions'])
 
     def test_cleanups_really_run(self):
         self.expired_session()
@@ -124,10 +124,10 @@ class KeepaliveTests(TestCase):
                 self.assertLogs('portman', 'ERROR'), self.assertLogs('django.request', 'ERROR'):
             response = self.call()
         self.assertEqual(response.status_code, 503)
-        self.assertEqual(command.call_count, 3)   # one failure does not stop the others
+        self.assertEqual(command.call_count, 4)   # one failure does not stop the others
         with mock.patch('portman.views_keepalive.call_command') as command:
             self.assertEqual(self.call().status_code, 200)
-        self.assertEqual(command.call_count, 3)
+        self.assertEqual(command.call_count, 4)
 
     def test_a_cache_that_cannot_be_written_is_not_reported_as_ok(self):
         # DatabaseCache swallows write errors and returns False from add().

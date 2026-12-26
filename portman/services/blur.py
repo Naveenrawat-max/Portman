@@ -37,6 +37,8 @@ def blurred_data_uri(profile):
     cache_key = 'blurred:' + hashlib.sha256(pic.name.encode('utf-8')).hexdigest()
     uri = cache.get(cache_key)
     if uri is None:
+        # Remembered before the download, so a slow storage service is tried by one request only.
+        cache.set(cache_key, '', RETRY_SECONDS)
         try:
             uri = _render(pic)
         except UNREADABLE:

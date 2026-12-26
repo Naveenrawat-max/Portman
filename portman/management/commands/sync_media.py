@@ -10,7 +10,7 @@ import os
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.storage import FileSystemStorage, default_storage
-from django.core.management.base import BaseCommand
+from django.core.management.base import BaseCommand, CommandError
 from PIL import Image
 
 from portman.models import LinkPreview, Profile, ProjectImage
@@ -41,7 +41,7 @@ class Command(BaseCommand):
             self.stdout.write('Storage is the local media/ folder; nothing to copy.')
             return
         root = os.path.realpath(settings.MEDIA_ROOT)
-        copied = failed = 0
+        copied = skipped = failed = 0
         for model, field, limit in FIELDS:
             names = model.objects.exclude(**{field: ''}).exclude(**{f'{field}__isnull': True}) \
                 .values_list(field, flat=True)
@@ -51,6 +51,7 @@ class Command(BaseCommand):
                     continue
                 try:
                     if default_storage.exists(name):
+                        skipped += 1
                         continue
                     with open(path, 'rb') as fh:
                         data = fh.read()
@@ -60,3 +61,6 @@ class Command(BaseCommand):
                     failed += 1
                     self.stderr.write(f'Could not copy {name}: {type(exc).__name__}')
         self.stdout.write(f'Copied {copied} pictures to storage, {failed} failed.')
+        if failed and not (copied or skipped):
+            # Nothing works, so the settings are probably wrong: stop the build before it goes live.
+            raise CommandError('Storage could not be reached. Check the SUPABASE_* settings.')

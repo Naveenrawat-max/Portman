@@ -37,6 +37,7 @@ def supabase_storage(values):
                 signature_version='s3v4', s3={'addressing_style': 'path'},
                 # Newer AWS defaults add checksum trailers that S3-compatible services reject.
                 request_checksum_calculation='when_required', response_checksum_validation='when_required',
-                connect_timeout=10, read_timeout=20, retries={'max_attempts': 3}),
+                # Short, so a stalled storage service cannot hold a request for minutes.
+                connect_timeout=3, read_timeout=8, retries={'total_max_attempts': 2}),
         },
     }

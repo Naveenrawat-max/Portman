@@ -1,5 +1,7 @@
+from django import forms
 from django.contrib import admin, messages
 from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import User
@@ -8,12 +10,24 @@ from .models import (
     Achievement, Publication, ToolTechnology, Education
 )
 from .services import moderation
+from .services.images import PROFILE_DIMENSION, process_image
+
+
+class ProfileAdminForm(forms.ModelForm):
+    """Photos set here get the same checks, resizing and random name as the owner's uploads."""
+
+    def clean_profile_picture(self):
+        picture = self.cleaned_data.get('profile_picture')
+        if isinstance(picture, UploadedFile):
+            return process_image(picture, PROFILE_DIMENSION)
+        return picture
 
 # Inline editing for related models
 
 # Profile Inline admin allows editing of the Profile model within the User admin page
 class ProfileInline(admin.StackedInline):
     model = Profile  # Model to inline
+    form = ProfileAdminForm
     can_delete = False  # Prevent deletion from inline view
     readonly_fields = ('suspended',)
     verbose_name_plural = "Profile"  # Plural name for the inline
@@ -80,6 +94,7 @@ admin.site.register(User, CustomUserAdmin)
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
+    form = ProfileAdminForm
     list_display = ('username', 'user', 'visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
     list_filter = ('visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
     # Ticking this box would not deactivate the user; use the suspend and unsuspend actions.

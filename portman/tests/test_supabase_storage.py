@@ -10,7 +10,8 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.core.management import call_command
+from django.core.management import CommandError, call_command
+from django.forms import modelform_factory
 from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.urls import reverse
 from PIL import Image
@@ -55,14 +56,13 @@ class Config(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured):
             supabase_storage({**VALUES, 'SUPABASE_S3_ENDPOINT': 'http://abc.supabase.co/s3'})
 
-    def test_failed_upload_and_delete(self):
-        storage = self.build()
-        with mock.patch('storages.backends.s3.S3Storage._save', side_effect=RuntimeError), \
-                self.assertLogs('portman.storage', 'WARNING'), self.assertRaises(StorageError):
-            storage._save('x', ContentFile(b'1'))
-        with mock.patch('storages.backends.s3.S3Storage.delete', side_effect=RuntimeError), \
-                self.assertLogs('portman.storage', 'WARNING'):
-            storage.delete('x')
+    def test_any_failure_while_saving_becomes_a_storage_error(self):
+        # Django asks whether the name is free before uploading; that call can fail too.
+        for target in ('exists', '_save'):
+            free = mock.patch('storages.backends.s3.S3Storage.exists', return_value=False)
+            broken = mock.patch(f'storages.backends.s3.S3Storage.{target}', side_effect=RuntimeError)
+            with free, broken, self.assertLogs('portman.storage', 'WARNING'), self.assertRaises(StorageError):
+                self.build().save('x', ContentFile(b'1'))
 
 
 class Sizes(SimpleTestCase):
@@ -153,3 +153,50 @@ class FailedUpload(TransactionTestCase):   # real commits, as in production
         self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
         self.assertEqual(project.images.count(), 0)
 
+
+
+class Deletions(TestCase):
+    def test_failed_delete_is_recorded_and_retried(self):
+        storage = SupabaseStorage(**supabase_storage(VALUES)['OPTIONS'])
+        with mock.patch('storages.backends.s3.S3Storage.delete', side_effect=RuntimeError) as broken, \
+                self.assertLogs('portman.storage', 'WARNING') as logs:
+            storage.delete('profiles/a.jpg')
+            storage.delete('profiles/b.jpg')   # not tried again straight away
+        self.assertEqual(broken.call_count, 1)
+        self.assertIn('profiles/a.jpg', logs.output[0])
+        self.assertEqual(m.StorageDeletion.objects.count(), 2)
+        with override_settings(STORAGES=REMOTE):
+            call_command('retry_deletions', stdout=io.StringIO())
+        self.assertEqual(m.StorageDeletion.objects.count(), 0)
+
+
+class BrokenStorage(SimpleTestCase):
+    def test_slow_storage_is_given_up_quickly(self):
+        config = supabase_storage(VALUES)['OPTIONS']['client_config']
+        self.assertLessEqual((config.connect_timeout + config.read_timeout)
+                             * config.retries['total_max_attempts'], 25)
+
+
+@override_settings(STORAGES=REMOTE)
+class AdminAndSync(TestCase):
+    def test_admin_photo_is_resized_and_renamed(self):
+        admin = User.objects.create_superuser('boss', 'boss@example.com', PASSWORD)
+        from portman.admin import ProfileAdminForm
+        Form = modelform_factory(m.Profile, form=ProfileAdminForm, fields=['profile_picture'])
+        form = Form(files={'profile_picture': SimpleUploadedFile('me.jpg', picture(), 'image/jpeg')},
+                                instance=admin.profile)
+        form.full_clean()
+        cleaned = form.cleaned_data['profile_picture']
+        self.assertNotEqual(cleaned.name, 'me.jpg')
+        self.assertEqual(Image.open(cleaned).size, (800, 400))
+
+    def test_sync_fails_the_build_when_nothing_can_be_copied(self):
+        profile = User.objects.create_user('s', 's@example.com', PASSWORD).profile
+        m.Profile.objects.filter(pk=profile.pk).update(profile_picture='profiles/old.jpg')
+        with tempfile.TemporaryDirectory() as root, override_settings(MEDIA_ROOT=root), \
+                mock.patch('django.core.files.storage.InMemoryStorage.exists', side_effect=RuntimeError):
+            os.makedirs(os.path.join(root, 'profiles'))
+            with open(os.path.join(root, 'profiles', 'old.jpg'), 'wb') as fh:
+                fh.write(picture((10, 10)))
+            with self.assertRaises(CommandError):
+                call_command('sync_media', stdout=io.StringIO(), stderr=io.StringIO())

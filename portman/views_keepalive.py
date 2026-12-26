@@ -18,7 +18,7 @@ from .models import Profile
 logger = logging.getLogger(__name__)
 
 MIN_TOKEN_LENGTH = 20
-CLEANUPS = ('purge_view_hashes', 'clearsessions', 'purge_cache')
+CLEANUPS = ('purge_view_hashes', 'clearsessions', 'purge_cache', 'retry_deletions')
 DONE_KEY, RUNNING_KEY = 'keepalive:cleanups-done', 'keepalive:cleanups-running'
 CLEANUP_EVERY = 20 * 3600
 RUNNING_FOR = 600

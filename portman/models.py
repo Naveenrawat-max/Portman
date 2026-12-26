@@ -382,3 +382,12 @@ class LinkPreview(models.Model):
 
     def __str__(self):
         return f'{self.url} ({self.status})'
+
+
+class StorageDeletion(models.Model):
+    """A stored file that should be gone but could not be deleted yet."""
+    name = models.CharField(max_length=500, unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.name
