@@ -145,7 +145,7 @@ pauses after about a week without database activity. Two tiny URLs deal with bot
   without the token and 503 if the database or a cleanup fails.
 
 **On Render this happens by itself.** While the web service runs, one worker requests its own public
-`/healthz` every 10 minutes and does the database task every 8 hours. Nothing to set up; switch it off
+`/healthz` every 5 minutes and does the database task every 8 hours. Nothing to set up; switch it off
 with `KEEPALIVE_SELF=false`. It does not run in tests or local development. The Render log shows
 `Keep-alive timer started` after a deploy. The ping uses no Supabase egress; the database task uses about
 1 MB a month.
@@ -155,7 +155,7 @@ back up, or it falls asleep anyway, nothing inside it runs until somebody visits
 
 Optional outside timers, if that matters:
 
-- [cron-job.org](https://cron-job.org): `GET https://YOUR-APP/healthz` every 10 minutes. For the database
+- [cron-job.org](https://cron-job.org): `GET https://YOUR-APP/healthz` every 5 minutes. For the database
   task also set `CRON_TOKEN` (`python -c "import secrets; print(secrets.token_urlsafe(32))"`) and call
   `https://YOUR-APP/tasks/keepalive` with the header `Authorization: Bearer YOUR_CRON_TOKEN`.
 - The `keepalive` GitHub workflow runs `scripts/keepalive.py` every 6 hours once the repository variable

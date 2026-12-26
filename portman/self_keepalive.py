@@ -1,6 +1,6 @@
 """A timer inside the web process that keeps a free Render service and Supabase project awake.
 
-Every 10 minutes it requests the public /healthz, which Render counts as a visit; every 8 hours it
+Every 5 minutes it requests the public /healthz, which Render counts as a visit; every 8 hours it
 runs the small database task. It only runs on Render, in one worker (chosen with a file lock, not
 the database). It cannot wake a service that is already asleep or stopped: nothing inside it runs
 then. Switch it off with KEEPALIVE_SELF=false.
@@ -22,7 +22,7 @@ except ImportError:   # Windows: only ever a development machine
 
 logger = logging.getLogger(__name__)
 
-PING_EVERY = 10 * 60        # Render sleeps after 15 minutes without a request
+PING_EVERY = 5 * 60         # Render sleeps after 15 minutes: two missed calls still leave it awake
 FIRST_AFTER = 30
 DATABASE_EVERY = 8 * 3600   # Supabase: "a few requests a day"
 LOCK_FILE = '/tmp/portman-keepalive.lock'
