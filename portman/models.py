@@ -1,3 +1,5 @@
+import secrets
+
 from django.db import models
 from django.contrib.auth.models import User
 
@@ -207,3 +209,28 @@ class CustomLink(models.Model):
 
     def __str__(self):
         return f"{self.label} ({self.url})"
+
+
+def generate_share_key():
+    return secrets.token_urlsafe(24)
+
+
+class ShareLink(models.Model):
+    """Secret-key link that shows a Hidden profile in full until it expires or is turned off."""
+    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="share_links")
+    key = models.CharField(max_length=64, unique=True, default=generate_share_key, editable=False)
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Empty means never expires")
+    active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+
+    def is_expired(self, now):
+        return self.expires_at is not None and self.expires_at <= now
+
+    def is_usable(self, now):
+        return self.active and not self.is_expired(now)
+
+    def __str__(self):
+        return f"Share link for {self.profile_id}"
