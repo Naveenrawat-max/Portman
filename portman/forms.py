@@ -1,5 +1,5 @@
 from django import forms
-from .models import (Education, Profile, WorkExperience, Skill, Certification, Project, Achievement, Endorsement, Publication, ToolTechnology)
+from .models import (Education, Profile, WorkExperience, Skill, Certification, Project, Achievement, Publication, ToolTechnology)
 from django.contrib.auth.models import User
 from django.contrib.auth.forms import UserCreationForm
 from django.contrib.auth.forms import AuthenticationForm
@@ -148,16 +148,6 @@ class AchievementForm(forms.ModelForm):
         widgets = {
             'date': forms.DateInput(attrs={'type': 'date', 'class': 'form-input'}),
             'description': forms.Textarea(attrs={'rows': 3, 'class': 'form-input'}),
-        }
-
-class EndorsementForm(forms.ModelForm):
-    class Meta:
-        model = Endorsement
-        fields = ['endorsed_by', 'skill', 'message']
-        widgets = {
-            'endorsed_by': forms.TextInput(attrs={'class': 'form-input'}),
-            'skill': forms.Select(attrs={'class': 'form-select'}),
-            'message': forms.Textarea(attrs={'rows': 3, 'class': 'form-input'}),
         }
 
 class PublicationForm(forms.ModelForm):

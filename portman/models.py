@@ -1,9 +1,27 @@
 from django.db import models
 from django.contrib.auth.models import User
 
+from .validators import validate_username
+
 class Profile(models.Model):
+    VISIBILITY_CHOICES = [('hidden', 'Hidden'), ('open', 'Open')]
+    REMOTE_CHOICES = [('onsite', 'On-site'), ('hybrid', 'Hybrid'), ('remote', 'Remote'), ('any', 'Any')]
+
     user = models.OneToOneField(User, on_delete=models.CASCADE)
-    appwrite_user_id = models.CharField(max_length=255, null=True, blank=True)
+    username = models.CharField(
+        max_length=30, unique=True, validators=[validate_username],
+        help_text="Public URL name: 3-30 lowercase letters, numbers or hyphens")
+    email_verified = models.BooleanField(default=False)
+    consent_at = models.DateTimeField(null=True, blank=True)
+    visibility = models.CharField(max_length=10, choices=VISIBILITY_CHOICES, default='hidden')
+    headline = models.CharField(max_length=120, blank=True)
+    years_experience = models.PositiveSmallIntegerField(null=True, blank=True)
+    open_to_work = models.BooleanField(default=False)
+    preferred_locations = models.CharField(max_length=255, blank=True)
+    remote_preference = models.CharField(max_length=10, choices=REMOTE_CHOICES, default='any')
+    expected_salary = models.PositiveIntegerField(null=True, blank=True)
+    salary_currency = models.CharField(max_length=3, default='USD')
+    show_salary = models.BooleanField(default=False)
     phone_number = models.CharField(max_length=15, blank=True, null=True)
     location = models.CharField(max_length=100, blank=True, null=True)
     bio = models.TextField(blank=True, help_text="Brief description about yourself")
@@ -13,7 +31,7 @@ class Profile(models.Model):
     github = models.URLField(blank=True, null=True)
 
     def __str__(self):
-        return self.user.username
+        return self.username
 
 
 class WorkExperience(models.Model):
@@ -91,16 +109,6 @@ class Achievement(models.Model):
 
     def __str__(self):
         return self.title
-
-
-class Endorsement(models.Model):
-    profile = models.ForeignKey(Profile, on_delete=models.CASCADE, related_name="endorsements")
-    endorsed_by = models.CharField(max_length=255, help_text="Name of the person/organization endorsing you")
-    skill = models.ForeignKey(Skill, on_delete=models.CASCADE, related_name="endorsements")
-    message = models.TextField(blank=True, help_text="Optional message from the endorser")
-
-    def __str__(self):
-        return f"Endorsement by {self.endorsed_by} for {self.skill.name}"
 
 
 class Publication(models.Model):

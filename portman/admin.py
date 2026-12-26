@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from .models import (
     Profile, WorkExperience, Skill, Certification, Project, 
-    Achievement, Endorsement, Publication, ToolTechnology,Education
+    Achievement, Publication, ToolTechnology,Education
 )
 
 # Inline editing for related models
@@ -58,8 +58,9 @@ admin.site.register(User, CustomUserAdmin)
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ('user', 'bio', 'website', 'linkedin', 'github')
-    search_fields = ('user__username', 'bio')
+    list_display = ('username', 'user', 'visibility', 'email_verified', 'open_to_work')
+    list_filter = ('visibility', 'email_verified', 'open_to_work')
+    search_fields = ('username', 'user__username', 'user__email', 'bio')
     inlines = [WorkExperienceInline, SkillInline, CertificationInline, ProjectInline, EducationInline]
 
 
@@ -99,11 +100,6 @@ class AchievementAdmin(admin.ModelAdmin):
     list_display = ('title', 'date', 'profile')
     search_fields = ('title', 'profile__user__username')
     list_filter = ('date',)
-
-@admin.register(Endorsement)
-class EndorsementAdmin(admin.ModelAdmin):
-    list_display = ('endorsed_by', 'skill', 'profile')
-    search_fields = ('endorsed_by', 'skill__name', 'profile__user__username')
 
 @admin.register(Publication)
 class PublicationAdmin(admin.ModelAdmin):
