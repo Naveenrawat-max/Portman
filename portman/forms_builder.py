@@ -5,7 +5,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from . import validators as rules
 from .models import (
-    Achievement, Certification, CustomLink, Education, Profile, Project, Publication, Skill,
+    Achievement, Certification, CustomLink, Education, Language, Profile, Project, Publication, Skill,
     ToolTechnology, WorkExperience)
 from .services.images import process_image
 
@@ -112,6 +112,13 @@ class ToolTechnologyForm(OwnedForm):
     class Meta:
         model = ToolTechnology
         fields = ['name', 'category']
+
+
+class LanguageForm(OwnedForm):
+    class Meta:
+        model = Language
+        fields = ['name', 'level']
+        labels = {'name': 'Language'}
 
 
 class CertificationForm(OwnedForm):

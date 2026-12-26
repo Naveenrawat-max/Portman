@@ -11,17 +11,22 @@ from urllib.parse import unquote, urlparse
 
 from django.conf import settings
 from django.template.loader import render_to_string
+from PIL import Image
 from xhtml2pdf import pisa
 from xhtml2pdf.config.resources import ResourceAccessPolicy
 
 from ..sections import SECTIONS
+from .images import ALLOWED_FORMATS, MAX_PIXELS
 
 TEMPLATES = ('classic', 'modern', 'compact')
 PAGE_SIZES = {'a4': 'A4', 'letter': 'letter'}
 SUMMARY = 'summary'
 SECTION_KEYS = (SUMMARY,) + tuple(s.key for s in SECTIONS)
-SIDEBAR_KEYS = ('skill', 'technology', 'link')   # modern template: shown in the left column
+SIDEBAR_KEYS = ('skill', 'technology', 'language', 'link')   # modern template: shown in the left column
 
+
+PHOTO_TEMPLATES = ('classic', 'modern')
+PHOTO_BOX = 80   # longest side of the photo on the page
 
 FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'fonts')
 FONT_URL_PREFIX = '/_pdf_fonts/'
@@ -49,6 +54,7 @@ class ExportOptions:
     entries: dict = field(default_factory=dict)
     include_email: bool = False
     include_phone: bool = False
+    include_photo: bool = False   # only the PHOTO_TEMPLATES show it
 
     def __post_init__(self):
         if self.template not in TEMPLATES:
@@ -86,6 +92,30 @@ def profile_url(profile):
     return f'{settings.SITE_URL}/{profile.username}/'
 
 
+def _photo(profile, options):
+    """{'url', 'width', 'height'} of the local profile picture, or None.
+
+    A missing or unreadable file is left out so that it cannot fail the export.
+    """
+    if not (options.include_photo and options.template in PHOTO_TEMPLATES
+            and profile.profile_picture):
+        return None
+    url = profile.profile_picture.url
+    path = link_callback(url, '')
+    if path is None:
+        return None
+    try:
+        with Image.open(path, formats=ALLOWED_FORMATS) as img:
+            if img.width * img.height > MAX_PIXELS:
+                return None
+            img.load()
+            width, height = img.size
+    except (OSError, SyntaxError, ValueError, Image.DecompressionBombError):
+        return None
+    scale = PHOTO_BOX / max(width, height)
+    return {'url': url, 'width': max(1, round(width * scale)), 'height': max(1, round(height * scale))}
+
+
 def build_context(profile, options):
     sections = selected_sections(profile, options)
     user = profile.user
@@ -101,6 +131,7 @@ def build_context(profile, options):
         'profile': profile,
         'name': user.get_full_name() or profile.username,
         'contact': contact,
+        'photo': _photo(profile, options),
         'web': web,
         'sections': sections,
         'sidebar_sections': [s for s in sections if s[0] in SIDEBAR_KEYS],

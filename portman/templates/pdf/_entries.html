@@ -2,6 +2,7 @@
 {% if key == 'summary' %}{% for item in items %}<p>{{ item|linebreaksbr }}</p>{% endfor %}
 {% elif key == 'skill' %}<p>{% for i in items %}{{ i.name }} ({{ i.level }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
 {% elif key == 'technology' %}<p>{% for i in items %}{{ i.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>
+{% elif key == 'language' %}<p>{% for i in items %}{{ i.name }} ({{ i.get_level_display }}){% if not forloop.last %}, {% endif %}{% endfor %}</p>
 {% elif key == 'link' %}{% for i in items %}<p>{{ i.label }}: {{ i.url|softwrap:wrap_at }}</p>{% endfor %}
 {% else %}{% for i in items %}<div class="entry">
 {% if key == 'work_experience' %}<p><b>{{ i.position }}</b>, {{ i.company_name }}{% if i.location %}, {{ i.location }}{% endif %}</p>
