@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/5.1/ref/settings/
 
 from pathlib import Path
 import os
+import sys
 import dj_database_url
 from decouple import config
 
@@ -26,7 +27,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = config('SECRET_KEY')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False  # Set to False in production
+DEBUG = config('DEBUG', default=False, cast=bool)
+TESTING = 'test' in sys.argv
+
+# Public base URL used in emails (verification links etc.)
+SITE_URL = config('SITE_URL', default='http://localhost:8000').rstrip('/')
 
 # Exact hosts only: wildcards would let a spoofed Host header shape
 # password-reset links. Add more with the ALLOWED_HOSTS env var (comma-separated).
@@ -65,7 +70,6 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
-    'whitenoise.middleware.WhiteNoiseMiddleware',  # must be here
 
     # 'django_browser_reload.middleware.BrowserReloadMiddleware',
     
@@ -105,7 +109,7 @@ SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # Security settings
 SESSION_COOKIE_HTTPONLY = True  # Prevent JavaScript from accessing cookies
-SESSION_COOKIE_SECURE = False  # Set to True if using HTTPS
+SESSION_COOKIE_SECURE = not (DEBUG or TESTING)
 SESSION_COOKIE_SAMESITE = 'Lax'  # Helps prevent CSRF attacks
 
 
@@ -114,11 +118,12 @@ SESSION_COOKIE_SAMESITE = 'Lax'  # Helps prevent CSRF attacks
 # https://docs.djangoproject.com/en/5.1/ref/settings/#databases
 
 # ---------------- DATABASE ----------------
+_db_url = config('POSTGRES_URL', default='sqlite:///db.sqlite3')
 DATABASES = {
     'default': dj_database_url.parse(
-        config('POSTGRES_URL'),
+        _db_url,
         conn_max_age=600,
-        ssl_require=True
+        ssl_require=not _db_url.startswith('sqlite'),
     )
 }
 
@@ -176,3 +181,35 @@ STORAGES = {
 LOGIN_URL='login'
 LOGIN_REDIRECT_URL='dashboard'
 LOGOUT_REDIRECT_URL = '/'
+
+# ---------------------   HTTPS / SECURITY  ----------------
+_SECURE = not (DEBUG or TESTING)
+CSRF_COOKIE_SECURE = _SECURE
+CSRF_COOKIE_HTTPONLY = True
+SECURE_SSL_REDIRECT = _SECURE
+if _SECURE and config('BEHIND_PROXY', default=True, cast=bool):
+    # Render and similar hosts terminate TLS and set X-Forwarded-Proto.
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=3600 if _SECURE else 0, cast=int)
+CSRF_TRUSTED_ORIGINS = [
+    o.strip() for o in config('CSRF_TRUSTED_ORIGINS', default='').split(',') if o.strip()
+]
+
+# Number of trusted reverse proxies in front of the app (0 = use REMOTE_ADDR).
+# Used for per-IP rate limiting.
+TRUSTED_PROXY_COUNT = config('TRUSTED_PROXY_COUNT', default=0, cast=int)
+
+# ---------------------   EMAIL  ----------------
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='Portman <no-reply@portman.local>')
+if config('EMAIL_HOST', default=''):
+    EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
+    EMAIL_HOST = config('EMAIL_HOST')
+    EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+    EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+    EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+    EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+else:
+    EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
+
+# Verification links stay valid for 24 hours.
+EMAIL_VERIFICATION_MAX_AGE = 24 * 60 * 60
