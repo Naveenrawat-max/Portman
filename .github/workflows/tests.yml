@@ -14,7 +14,7 @@ jobs:
       postgres:
         image: postgres:16
         env:
-          POSTGRES_PASSWORD: ci-only
+          POSTGRES_HOST_AUTH_METHOD: trust
           POSTGRES_DB: portman
         ports: ['5432:5432']
         options: >-
@@ -42,5 +42,5 @@ jobs:
       - name: Tests (PostgreSQL, includes the threaded rate-limit test)
         if: matrix.database == 'postgres'
         env:
-          POSTGRES_URL: postgres://postgres:ci-only@localhost:5432/portman
+          POSTGRES_URL: postgres://postgres@localhost:5432/portman
         run: python manage.py test portman
