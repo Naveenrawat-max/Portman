@@ -1,0 +1,46 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        database: [sqlite, postgres]
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: portman
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s
+          --health-timeout 5s --health-retries 10
+    env:
+      SECRET_KEY: ci-only-not-a-secret
+      DB_SSL_REQUIRE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Check
+        run: |
+          python manage.py check
+          python manage.py makemigrations --check --dry-run
+      - name: Tests (SQLite)
+        if: matrix.database == 'sqlite'
+        env:
+          POSTGRES_URL: sqlite:///ci.sqlite3
+        run: python manage.py test portman
+      - name: Tests (PostgreSQL, includes the threaded rate-limit test)
+        if: matrix.database == 'postgres'
+        env:
+          POSTGRES_URL: postgres://postgres:ci-only@localhost:5432/portman
+        run: python manage.py test portman

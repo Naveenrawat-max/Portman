@@ -127,6 +127,7 @@ DATABASES = {
     'default': dj_database_url.parse(
         _db_url,
         conn_max_age=600,
+        conn_health_checks=True,   # drop a stale persistent connection instead of failing a request
         ssl_require=config('DB_SSL_REQUIRE', default=True, cast=bool) and not _db_url.startswith('sqlite'),
     )
 }
@@ -236,6 +237,8 @@ if config('EMAIL_HOST', default=''):
     EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
     EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
     EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+    # Mail is sent inside the request: a hung SMTP server must not hold a worker for ever.
+    EMAIL_TIMEOUT = config('EMAIL_TIMEOUT', default=10, cast=int)
 else:
     EMAIL_BACKEND = 'django.core.mail.backends.console.EmailBackend'
 
