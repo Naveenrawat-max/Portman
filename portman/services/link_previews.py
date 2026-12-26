@@ -30,7 +30,7 @@ QUEUE_LIMIT = 50   # queued + running jobs; more are dropped and stay pending fo
 
 URL_FIELDS = {
     Profile: ('website', 'linkedin', 'github'),
-    Project: ('live_url', 'repository_url'),
+    Project: ('live_url', 'repository_url', 'video_url'),
     CustomLink: ('url',),
     Certification: ('credential_url',),
     Publication: ('link',),

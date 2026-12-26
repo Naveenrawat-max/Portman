@@ -3,7 +3,10 @@
 Order after the header: job preferences, featured projects, other projects, work experience,
 education, skills, tools, languages, certifications, publications, achievements.
 """
+from django.db.models import Prefetch
+
 from ..models import Project
+from . import video
 
 # (key, title) in display order; projects are split in two and handled separately
 ORDER = [
@@ -32,6 +35,15 @@ def job_preferences(profile):
     return prefs if any((prefs['open_to_work'], prefs['locations'], prefs['remote'], prefs['salary'])) else None
 
 
+def _skills_with_proof(profile, shown):
+    """Skills with `.proof`: the linked projects among those shown on the page, in page order."""
+    skills = list(profile.skills.prefetch_related(Prefetch('projects', queryset=Project.objects.only('pk'))))
+    for skill in skills:
+        linked = {project.pk for project in skill.projects.all()}
+        skill.proof = [project for project in shown if project.pk in linked]
+    return skills
+
+
 def portfolio_sections(profile, project_ids=None):
     """List of (key, title, items); sections without items are left out. Fixed query count.
 
@@ -43,7 +55,11 @@ def portfolio_sections(profile, project_ids=None):
     projects = list(query)
     featured = [p for p in projects if p.featured]
     others = [p for p in projects if not p.featured]
-    by_key = {'featured_projects': featured, 'projects': others}
+    for project in projects:
+        project.video_embed = video.embed_url(project.video_url)
+    # Skill proof is derived from the projects shown here, never from all of the profile's.
+    by_key = {'featured_projects': featured, 'projects': others,
+              'skills': _skills_with_proof(profile, featured + others)}
     result = []
     for key, title in ORDER:
         items = by_key[key] if key in by_key else list(getattr(profile, key).all())
