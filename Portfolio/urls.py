@@ -23,7 +23,6 @@ from portman.views_admin import stats_view
 
 urlpatterns = [
 
-    path("__reload__/", include("django_browser_reload.urls")),
     path('admin/portman-stats/', admin.site.admin_view(stats_view), name='portman_stats'),
     path('admin/', admin.site.urls),
     path('',include('portman.urls')),

@@ -15,12 +15,6 @@ def get_user_profile(user):
     # The post_save signal guarantees a profile; this is a safe accessor.
     return user.profile
 
-def get_profile_picture(user):
-    # If you use Django's media storage, adjust this as needed
-    if user.profile.profile_picture:
-        return user.profile.profile_picture.url
-    return "/static/default-profile.png"
-
 # --- Contact Info ---
 @login_required
 @csrf_protect

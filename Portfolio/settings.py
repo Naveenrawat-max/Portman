@@ -50,7 +50,6 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.humanize',
     'django.contrib.staticfiles',
-    'django_browser_reload',
     'portman',
     'tailwind',
     'theme',
@@ -72,13 +71,11 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 
-    # 'django_browser_reload.middleware.BrowserReloadMiddleware',
-    
- 
 ]
 
 ROOT_URLCONF = 'Portfolio.urls'
-NPM_BIN_PATH = "C:/Users/acer/AppData/Roaming/npm/npm.cmd"
+# Only needed for `manage.py tailwind ...` in development (e.g. a Windows npm.cmd path).
+NPM_BIN_PATH = config('NPM_BIN_PATH', default='npm')
 
 TEMPLATES = [
     {
