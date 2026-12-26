@@ -13,8 +13,8 @@ from django.urls import reverse
 
 from portman import models as m
 
-PW = 'pw-Str0ng!x'
-NEW_PW = 'brand-New-pw-91'
+from .helpers import PASSWORD as PW
+from .helpers import NEW_PASSWORD as NEW_PW
 
 
 class SessionTests(TestCase):

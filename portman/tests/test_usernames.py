@@ -3,6 +3,8 @@ from django.test import TestCase
 
 from portman.services.usernames import suggest_username
 
+from .helpers import PASSWORD as PW
+
 
 class SuggestUsernameTests(TestCase):
     def test_sanitizes(self):
@@ -13,7 +15,7 @@ class SuggestUsernameTests(TestCase):
         self.assertNotEqual(suggest_username('admin'), 'admin')
 
     def test_unique_against_existing_profiles(self):
-        User.objects.create_user('taken', password='x')
+        User.objects.create_user('taken', password=PW)
         self.assertEqual(suggest_username('taken'), 'taken-2')
 
     def test_truncates(self):

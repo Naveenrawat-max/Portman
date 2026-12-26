@@ -5,11 +5,13 @@ from django.urls import reverse
 
 from portman.models import Profile
 
+from .helpers import PASSWORD as PW
+
 
 class PublicPrivacyTests(TestCase):
     def setUp(self):
         cache.clear()
-        self.user = User.objects.create_user('jane-doe', 'secret-mail@example.com', 'pw-Str0ng!x')
+        self.user = User.objects.create_user('jane-doe', 'secret-mail@example.com', PW)
         self.profile = self.user.profile
         self.profile.phone_number = '+15550001111'
         self.profile.save()
@@ -27,11 +29,11 @@ class PublicPrivacyTests(TestCase):
         self.assertEqual(resp.status_code, 302)
 
     def test_superuser_gets_profile_with_username(self):
-        su = User.objects.create_superuser('Boss', 'b@example.com', 'pw')
+        su = User.objects.create_superuser('Boss', 'b@example.com', PW)
         self.assertTrue(su.profile.username)
 
     def test_admin_changelists_load(self):
-        su = User.objects.create_superuser('boss2', 'b2@example.com', 'pw')
+        su = User.objects.create_superuser('boss2', 'b2@example.com', PW)
         self.client.force_login(su)
         for name in ('auth_user', 'portman_profile', 'portman_project'):
             self.assertEqual(self.client.get(reverse(f'admin:{name}_changelist')).status_code, 200)

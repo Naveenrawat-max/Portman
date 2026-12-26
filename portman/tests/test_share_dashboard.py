@@ -9,7 +9,7 @@ from django.utils import timezone
 from portman.models import ShareLink
 from portman.services import sharing
 
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 
 
 class ShareDashboardTests(TestCase):

@@ -17,7 +17,7 @@ from portman.tests.test_images import make_image
 
 EMAIL = 'secret-mail@example.com'
 PHONE = '+15550001111'
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 MEDIA = tempfile.mkdtemp()
 
 

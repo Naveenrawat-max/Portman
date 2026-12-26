@@ -11,7 +11,7 @@ from django.urls import reverse
 from portman import models as m
 from portman.tests.test_images import make_image
 
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 
 # key -> (model, valid POST data, field used to recognise the object, related name)
 SECTIONS = {

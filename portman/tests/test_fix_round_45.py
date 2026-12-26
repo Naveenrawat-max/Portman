@@ -12,8 +12,8 @@ from django.utils import timezone
 from portman import models as m
 from portman.services import email_change, moderation, sharing, verification, views_counter as vc
 
-PW = 'pw-Str0ng!x'
-NEW_PW = 'brand-New-pw-91'
+from .helpers import PASSWORD as PW
+from .helpers import NEW_PASSWORD as NEW_PW
 
 
 class Base(TestCase):

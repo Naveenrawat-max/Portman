@@ -8,10 +8,12 @@ from django.urls import reverse
 
 from portman.models import Profile
 
+from .helpers import PASSWORD as PW, WRONG_PASSWORD
+
 
 class AdminSearchTests(TestCase):
     def test_every_changelist_with_search_term_loads(self):
-        su = User.objects.create_superuser('boss', 'boss@example.com', 'pw')
+        su = User.objects.create_superuser('boss', 'boss@example.com', PW)
         self.client.force_login(su)
         checked = 0
         for model, model_admin in admin.site._registry.items():
@@ -25,7 +27,7 @@ class AdminSearchTests(TestCase):
 
 class MissingProfileTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user('legacy', 'legacy@example.com', 'pw-12345-xyz')
+        self.user = User.objects.create_user('legacy', 'legacy@example.com', PW)
         Profile.objects.filter(user=self.user).delete()
         self.user = User.objects.get(pk=self.user.pk)
 
@@ -36,9 +38,9 @@ class MissingProfileTests(TestCase):
         self.assertTrue(Profile.objects.filter(user=self.user).exists())
 
     def test_data_migration_creates_profiles_with_unique_usernames(self):
-        other = User.objects.create_user('Legacy Two', 'l2@example.com', 'pw-12345-xyz')
+        other = User.objects.create_user('Legacy Two', 'l2@example.com', PW)
         Profile.objects.filter(user=other).delete()
-        holder = User.objects.create_user('x1', 'x1@example.com', 'pw')
+        holder = User.objects.create_user('x1', 'x1@example.com', PW)
         Profile.objects.filter(user=holder).update(username='legacy-two')
         mod = importlib.import_module('portman.migrations.0025_profiles_for_all_users')
         mod.create_missing_profiles(django_apps, None)
@@ -64,7 +66,7 @@ from portman.models import ShareLink
 class ReportFromShareLinkTests(TestCase):
     def test_reporter_sees_confirmation_on_hidden_card(self):
         cache.clear()
-        owner = User.objects.create_user('owner1', 'o@example.com', 'pw-12345-xyz')
+        owner = User.objects.create_user('owner1', 'o@example.com', PW)
         link = ShareLink.objects.create(profile=owner.profile)
         c = Client()
         resp = c.post(reverse('report_profile', args=[owner.profile.username]),
@@ -75,7 +77,7 @@ class ReportFromShareLinkTests(TestCase):
 class ResendFailureTests(TestCase):
     def test_mail_failure_is_not_a_500(self):
         cache.clear()
-        u = User.objects.create_user('pend', 'pend@example.com', 'pw-12345-xyz', is_active=False)
+        u = User.objects.create_user('pend', 'pend@example.com', PW, is_active=False)
         with mock.patch('portman.services.verification.send_verification_email',
                         side_effect=OSError('smtp down')):
             resp = self.client.post(reverse('verify_resend'), {'email': 'pend@example.com'})
@@ -84,7 +86,7 @@ class ResendFailureTests(TestCase):
 
 class DashboardHeaderTests(TestCase):
     def setUp(self):
-        self.user = User.objects.create_user('hdr', 'h@example.com', 'pw-12345-xyz')
+        self.user = User.objects.create_user('hdr', 'h@example.com', PW)
         self.client.force_login(self.user)
 
     def test_hidden_with_active_share_link(self):
@@ -119,7 +121,7 @@ class ReservedAndCsrfTests(TestCase):
 
     def test_csrf_failure_page_is_styled(self):
         c = Client(enforce_csrf_checks=True)
-        resp = c.post(reverse('login'), {'username': 'a', 'password': 'b'})
+        resp = c.post(reverse('login'), {'username': 'a', 'password': WRONG_PASSWORD})
         self.assertEqual(resp.status_code, 403)
         self.assertContains(resp, 'Back to home', status_code=403)
 

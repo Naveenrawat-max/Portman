@@ -7,6 +7,8 @@ from django.utils import timezone
 from portman.models import ShareLink
 from portman.services import sharing
 
+from .helpers import PASSWORD as PW
+
 
 class ExpiryChoiceTests(SimpleTestCase):
     now = datetime.datetime(2027, 1, 1, 12, 0, tzinfo=datetime.timezone.utc)
@@ -36,7 +38,7 @@ class ExpiryChoiceTests(SimpleTestCase):
 
 class MatchKeyTests(TestCase):
     def setUp(self):
-        self.profile = User.objects.create_user('amy-lee', 'a@example.com', 'pw').profile
+        self.profile = User.objects.create_user('amy-lee', 'a@example.com', PW).profile
         self.link = sharing.create_link(self.profile, None)
 
     def test_keys_are_random_and_long(self):
@@ -53,7 +55,7 @@ class MatchKeyTests(TestCase):
         self.assertIsNone(sharing.match_key(self.profile, 'ü' * 40))
 
     def test_other_profiles_key_does_not_match(self):
-        other = User.objects.create_user('bob-ray', 'b@example.com', 'pw').profile
+        other = User.objects.create_user('bob-ray', 'b@example.com', PW).profile
         self.assertIsNone(sharing.match_key(other, self.link.key))
 
     def test_is_usable(self):

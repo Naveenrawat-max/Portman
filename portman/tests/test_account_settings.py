@@ -10,8 +10,8 @@ from django.utils import timezone
 from portman import models as m
 from portman.services import email_change, username_change, usernames
 
-PW = 'pw-Str0ng!x'
-NEW_PW = 'brand-New-pw-91'
+from .helpers import PASSWORD as PW
+from .helpers import NEW_PASSWORD as NEW_PW, WEAK_PASSWORD, WRONG_PASSWORD
 
 
 class Base(TestCase):
@@ -60,21 +60,21 @@ class PasswordTests(Base):
 
     def test_wrong_old_password(self):
         self.login()
-        r = self.post(old_password='wrong')
+        r = self.post(old_password=WRONG_PASSWORD)
         self.assertEqual(r.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(PW))
 
     def test_weak_password_rejected(self):
         self.login()
-        r = self.post(new_password1='12345', new_password2='12345')
+        r = self.post(new_password1=WEAK_PASSWORD, new_password2=WEAK_PASSWORD)
         self.assertEqual(r.status_code, 200)
         self.user.refresh_from_db()
         self.assertTrue(self.user.check_password(PW))
 
     def test_rate_limited(self):
         self.login()
-        codes = [self.post(old_password='wrong').status_code for _ in range(7)]
+        codes = [self.post(old_password=WRONG_PASSWORD).status_code for _ in range(7)]
         self.assertEqual(codes[-1], 429)
 
 
@@ -93,7 +93,7 @@ class EmailChangeTests(Base):
 
     def test_requires_password(self):
         self.login()
-        self.post(password='nope')
+        self.post(password=WRONG_PASSWORD)
         self.assertEqual(len(mail.outbox), 0)
 
     def test_rejects_taken_same_and_invalid(self):
@@ -242,7 +242,7 @@ class UsernameViewTests(Base):
 
     def test_wrong_password_and_invalid(self):
         self.login()
-        self.assertEqual(self.post(password='nope').status_code, 200)
+        self.assertEqual(self.post(password=WRONG_PASSWORD).status_code, 200)
         self.assertEqual(self.post('admin').status_code, 200)
         self.p.refresh_from_db()
         self.assertEqual(self.p.username, 'jane-doe')

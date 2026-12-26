@@ -12,7 +12,7 @@ from pypdf import PdfReader
 from portman import models as m
 from portman.services import pdf
 
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 D = datetime.date
 
 

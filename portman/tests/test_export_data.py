@@ -9,7 +9,7 @@ from django.utils import timezone
 
 from portman import models as m
 
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 URL = '/dashboard/export-data/'
 
 

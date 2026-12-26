@@ -15,7 +15,7 @@ from django.utils import timezone
 from portman.models import Profile
 from portman.services.verification import make_token
 
-PASSWORD = 'Tr0ub4dor&3-horse'
+from .helpers import NEW_PASSWORD, PASSWORD, WEAK_PASSWORD, WRONG_PASSWORD
 
 
 def signup_data(**over):
@@ -101,12 +101,12 @@ class SignupTests(AuthTestCase):
         self.assertEqual(User.objects.count(), 1)
 
     def test_password_validators_apply(self):
-        resp = self.client.post(reverse('register'), signup_data(password1='12345678', password2='12345678'))
+        resp = self.client.post(reverse('register'), signup_data(password1=WEAK_PASSWORD, password2=WEAK_PASSWORD))
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(User.objects.exists())
 
     def test_password_mismatch(self):
-        self.client.post(reverse('register'), signup_data(password2='different-Pass9'))
+        self.client.post(reverse('register'), signup_data(password2=NEW_PASSWORD))
         self.assertFalse(User.objects.exists())
 
     def test_rate_limited(self):
@@ -221,7 +221,7 @@ class LoginTests(AuthTestCase):
 
     def test_wrong_password_on_unverified_does_not_leak(self):
         self.make_user(active=False, verified=False)
-        resp = self.client.post(reverse('login'), {'username': 'jane-doe', 'password': 'wrong'})
+        resp = self.client.post(reverse('login'), {'username': 'jane-doe', 'password': WRONG_PASSWORD})
         self.assertNotContains(resp, 'verify your email')
 
     def test_suspended_verified_account_not_told_to_verify(self):
@@ -232,14 +232,14 @@ class LoginTests(AuthTestCase):
 
     def test_bad_credentials(self):
         self.make_user()
-        resp = self.client.post(reverse('login'), {'username': 'jane-doe', 'password': 'nope'})
+        resp = self.client.post(reverse('login'), {'username': 'jane-doe', 'password': WRONG_PASSWORD})
         self.assertEqual(resp.status_code, 200)
         self.assertNotIn('_auth_user_id', self.client.session)
 
     def test_rate_limited(self):
         self.make_user()
         for _ in range(5):
-            self.client.post(reverse('login'), {'username': 'jane-doe', 'password': 'bad'})
+            self.client.post(reverse('login'), {'username': 'jane-doe', 'password': WRONG_PASSWORD})
         resp = self.client.post(reverse('login'), {'username': 'jane-doe', 'password': PASSWORD})
         self.assertEqual(resp.status_code, 429)
         self.assertNotIn('_auth_user_id', self.client.session)
@@ -281,7 +281,7 @@ class PasswordResetTests(AuthTestCase):
         resp = self.client.get(link, follow=True)
         self.assertEqual(resp.status_code, 200)
         post_url = resp.redirect_chain[-1][0]
-        new = 'An0ther-Str0ng-Pass!'
+        new = NEW_PASSWORD
         resp = self.client.post(post_url, {'new_password1': new, 'new_password2': new})
         self.assertRedirects(resp, reverse('password_reset_complete'))
         user.refresh_from_db()
@@ -326,7 +326,7 @@ class DeleteAccountTests(AuthTestCase):
     def test_wrong_password_keeps_account(self):
         user = self.make_user()
         self.client.force_login(user)
-        resp = self.client.post(reverse('delete_account'), {'password': 'wrong'})
+        resp = self.client.post(reverse('delete_account'), {'password': WRONG_PASSWORD})
         self.assertEqual(resp.status_code, 200)
         self.assertTrue(User.objects.filter(pk=user.pk).exists())
 
@@ -353,7 +353,7 @@ class DeleteAccountTests(AuthTestCase):
     def test_delete_attempts_rate_limited(self):
         self.client.force_login(self.make_user())
         for _ in range(5):
-            self.client.post(reverse('delete_account'), {'password': 'wrong'})
+            self.client.post(reverse('delete_account'), {'password': WRONG_PASSWORD})
         resp = self.client.post(reverse('delete_account'), {'password': PASSWORD})
         self.assertEqual(resp.status_code, 429)
         self.assertTrue(User.objects.filter(username='jane-doe').exists())

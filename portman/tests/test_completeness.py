@@ -6,10 +6,12 @@ from django.test import TestCase
 from portman.models import Project, Skill
 from portman.services.completeness import compute
 
+from .helpers import PASSWORD as PW
+
 
 class CompletenessTests(TestCase):
     def setUp(self):
-        self.profile = User.objects.create_user('meter-user', 'm@example.com', 'pw').profile
+        self.profile = User.objects.create_user('meter-user', 'm@example.com', PW).profile
 
     def test_empty_profile_has_low_score_and_suggestions(self):
         result = compute(self.profile)

@@ -9,7 +9,7 @@ from django.utils import timezone
 from portman import models as m
 from portman.services import moderation
 
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 
 
 class Base(TestCase):

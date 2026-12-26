@@ -148,7 +148,7 @@ class FormValidationTests(BuilderBase):
 class CompletenessQueryTests(TestCase):
     def test_constant_small_query_count(self):
         from portman.services.completeness import compute
-        profile = User.objects.create_user('meter2', 'm2@example.com', 'pw').profile
+        profile = User.objects.create_user('meter2', 'm2@example.com', PW).profile
         with CaptureQueriesContext(connection) as ctx:
             compute(profile)
         self.assertLessEqual(len(ctx), 2)

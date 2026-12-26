@@ -10,7 +10,7 @@ from django.utils import timezone
 from portman import models as m
 from portman.services import views_counter as vc
 
-PW = 'pw-Str0ng!x'
+from .helpers import PASSWORD as PW
 BROWSER = 'Mozilla/5.0 (X11; Linux) Firefox/130.0'
 
 
