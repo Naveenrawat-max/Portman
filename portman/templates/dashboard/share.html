@@ -3,9 +3,7 @@
 {% block content %}
 <div class="max-w-4xl mx-auto px-4 py-10 pt-24 space-y-6">
     <a href="{% url 'dashboard' %}" class="text-sm text-cyan-400 hover:text-cyan-300"><i class="fas fa-arrow-left mr-1"></i>Back to dashboard</a>
-    {% if messages %}{% for m in messages %}
-    <div class="glass p-3 text-sm {% if m.tags == 'error' %}text-red-300{% else %}text-cyan-300{% endif %}">{{ m }}</div>
-    {% endfor %}{% endif %}
+    {% include '_messages.html' %}
 
     <section class="glass p-6 flex flex-col sm:flex-row gap-6 items-center">
         <div class="bg-white rounded-lg p-2 w-40 h-40 flex-shrink-0" aria-label="QR code for your profile URL">{{ qr|safe }}</div>

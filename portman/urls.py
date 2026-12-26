@@ -7,6 +7,7 @@ from . import views_dashboard as dashboard
 from . import views_public as public
 from . import views_export as export
 from . import views_share as share
+from . import views_reports as reports
 from .sections import SECTIONS
 
 
@@ -62,6 +63,8 @@ urlpatterns = [
     # Static pages
     path('privacy/', TemplateView.as_view(template_name='privacy.html'), name='privacy'),
     path('terms/', TemplateView.as_view(template_name='terms.html'), name='terms'),
+
+    re_path(r'^(?P<username>[A-Za-z0-9-]{3,30})/report/$', reports.report_profile, name='report_profile'),
 
     # Public profile: must stay last so it never shadows a real route.
     re_path(r'^(?P<username>[A-Za-z0-9-]{3,30})/$', public.public_profile, name='public_profile'),

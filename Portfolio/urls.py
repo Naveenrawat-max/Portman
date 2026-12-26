@@ -18,11 +18,13 @@ from django.contrib import admin
 from django.urls import path,include
 from django.conf import settings
 from django.conf.urls.static import static
+from portman.views_admin import stats_view
 
 
 urlpatterns = [
 
     path("__reload__/", include("django_browser_reload.urls")),
+    path('admin/portman-stats/', admin.site.admin_view(stats_view), name='portman_stats'),
     path('admin/', admin.site.urls),
     path('',include('portman.urls')),
 ] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)\

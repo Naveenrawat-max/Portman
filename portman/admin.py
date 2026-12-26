@@ -1,11 +1,11 @@
-from django.contrib import admin
-from django.contrib import admin
+from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.models import User
 from .models import (
-    Profile, WorkExperience, Skill, Certification, Project, 
-    Achievement, Publication, ToolTechnology,Education
+    Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
+    Achievement, Publication, ToolTechnology, Education
 )
+from .services import moderation
 
 # Inline editing for related models
 
@@ -58,8 +58,36 @@ admin.site.register(User, CustomUserAdmin)
 
 @admin.register(Profile)
 class ProfileAdmin(admin.ModelAdmin):
-    list_display = ('username', 'user', 'visibility', 'email_verified', 'open_to_work')
-    list_filter = ('visibility', 'email_verified', 'open_to_work')
+    list_display = ('username', 'user', 'visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
+    list_filter = ('visibility', 'locked_by_admin', 'email_verified', 'open_to_work')
+    actions = ['hide_profiles', 'unlock_profiles', 'suspend_accounts', 'unsuspend_accounts']
+
+    @admin.action(description='Hide selected profiles and lock them')
+    def hide_profiles(self, request, queryset):
+        for profile in queryset:
+            moderation.hide_profile(profile)
+        self.message_user(request, f'Hid and locked {queryset.count()} profile(s).')
+
+    @admin.action(description='Unlock selected profiles (owner may reopen)')
+    def unlock_profiles(self, request, queryset):
+        for profile in queryset:
+            moderation.unlock_profile(profile)
+        self.message_user(request, f'Unlocked {queryset.count()} profile(s).')
+
+    @admin.action(description='Suspend the accounts of selected profiles')
+    def suspend_accounts(self, request, queryset):
+        for profile in queryset.select_related('user'):
+            moderation.suspend_user(profile.user)
+        self.message_user(request, f'Suspended {queryset.count()} account(s).')
+
+    @admin.action(description='Unsuspend the accounts of selected profiles')
+    def unsuspend_accounts(self, request, queryset):
+        done = sum(moderation.unsuspend_user(p.user) for p in queryset.select_related('user'))
+        skipped = queryset.count() - done
+        self.message_user(request, f'Unsuspended {done} account(s).')
+        if skipped:
+            self.message_user(request, f'{skipped} account(s) skipped: email never verified.',
+                              messages.WARNING)
     search_fields = ('username', 'user__username', 'user__email', 'bio')
     inlines = [WorkExperienceInline, SkillInline, CertificationInline, ProjectInline, EducationInline]
 
@@ -112,3 +140,38 @@ class ToolTechnologyAdmin(admin.ModelAdmin):
     list_display = ('name', 'category', 'profile')
     search_fields = ('name', 'category', 'profile__user__username')
     list_filter = ('category',)
+
+
+@admin.register(Report)
+class ReportAdmin(admin.ModelAdmin):
+    list_display = ('profile', 'reason', 'short_details', 'created_at', 'resolved')
+    list_filter = ('resolved', 'reason')
+    search_fields = ('profile__username', 'details')
+    readonly_fields = ('profile', 'reason', 'details', 'created_at')
+    actions = ['mark_resolved', 'hide_reported_profiles', 'suspend_reported_accounts']
+
+    @admin.display(description='Details')
+    def short_details(self, obj):
+        return obj.details[:60]
+
+    @admin.action(description='Mark selected reports resolved')
+    def mark_resolved(self, request, queryset):
+        self.message_user(request, f'Resolved {queryset.update(resolved=True)} report(s).')
+
+    @admin.action(description='Hide reported profiles and lock them (resolves reports)')
+    def hide_reported_profiles(self, request, queryset):
+        for report in queryset.select_related('profile'):
+            moderation.hide_profile(report.profile)
+        self.message_user(request, f'Hid {queryset.update(resolved=True)} reported profile(s).')
+
+    @admin.action(description='Suspend reported accounts (resolves reports)')
+    def suspend_reported_accounts(self, request, queryset):
+        for report in queryset.select_related('profile__user'):
+            moderation.suspend_user(report.profile.user)
+        self.message_user(request, f'Suspended accounts for {queryset.update(resolved=True)} report(s).')
+
+
+@admin.register(UsernameRedirect)
+class UsernameRedirectAdmin(admin.ModelAdmin):
+    list_display = ('old_username', 'profile', 'expires_at')
+    search_fields = ('old_username', 'profile__username')

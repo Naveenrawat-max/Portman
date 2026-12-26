@@ -1,5 +1,5 @@
 from django import forms
-from .models import Profile
+from .models import Profile, Report
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
 from django.contrib.auth.forms import AuthenticationForm
@@ -129,3 +129,11 @@ class PasswordForm(forms.ModelForm):
             'password': forms.PasswordInput(attrs={'class': 'form-input'}),
         }
     pass
+
+
+class ReportForm(forms.Form):
+    reason = forms.ChoiceField(choices=Report.REASON_CHOICES)
+    details = forms.CharField(max_length=Report.DETAILS_MAX, required=False, strip=True)
+
+    def save(self, profile):
+        return Report.objects.create(profile=profile, **self.cleaned_data)

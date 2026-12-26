@@ -13,9 +13,12 @@ from .services.sections_public import job_preferences, portfolio_sections
 NOINDEX = 'noindex, nofollow'
 
 
+def _is_owner(viewer, profile):
+    return viewer.is_authenticated and viewer.pk == profile.user_id
+
+
 def _countable(request, viewer, profile, access):
-    is_owner = viewer.is_authenticated and viewer.pk == profile.user_id
-    return request.method == 'GET' and not access.preview and not is_owner
+    return request.method == 'GET' and not access.preview and not _is_owner(viewer, profile)
 
 
 def _load_profile(username):
@@ -47,6 +50,7 @@ def public_profile(request, username):
     context = {'profile': profile, 'access': access,
                'page_url': request.build_absolute_uri(f'/{profile.username}/')}
     if access.full:
+        context['show_report'] = not _is_owner(viewer, profile) and not access.preview
         context['sections'] = portfolio_sections(profile)
         context['job_preferences'] = job_preferences(profile)
         context['display_name'] = profile.user.get_full_name() or profile.username

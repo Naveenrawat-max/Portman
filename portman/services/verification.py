@@ -5,6 +5,7 @@ from django.core import signing
 from django.core.mail import send_mail
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 
 SALT = 'portman.email-verification'
 
@@ -54,4 +55,5 @@ def mark_verified(user):
     user.save(update_fields=['is_active'])
     profile = user.profile
     profile.email_verified = True
-    profile.save(update_fields=['email_verified'])
+    profile.verified_at = profile.verified_at or timezone.now()
+    profile.save(update_fields=['email_verified', 'verified_at'])

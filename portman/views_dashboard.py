@@ -3,6 +3,7 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.http import HttpResponseBadRequest
+from django.utils import timezone
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
@@ -51,8 +52,14 @@ def set_visibility(request):
     if value not in dict(Profile.VISIBILITY_CHOICES):
         return HttpResponseBadRequest('Invalid visibility.')
     profile = _profile(request)
+    if value == 'open' and profile.locked_by_admin:
+        messages.error(request, 'This profile was hidden after a review and cannot be opened. '
+                       'Contact support to have it reviewed.')
+        return redirect('dashboard')
     profile.visibility = value
-    profile.save(update_fields=['visibility'])
+    if value == 'open' and profile.first_published_at is None:
+        profile.first_published_at = timezone.now()
+    profile.save(update_fields=['visibility', 'first_published_at'])
     messages.success(request, 'Your profile is now open.' if value == 'open'
                      else 'Your profile is now hidden.')
     return redirect('dashboard')
