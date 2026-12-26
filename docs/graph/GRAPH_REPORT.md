@@ -1,88 +1,106 @@
-# Graph Report - portman_src  (2026-12-26)
+# Graph Report - s  (2026-12-26)
 
 ## Corpus Check
-- 103 files · ~33,872 words
+- 115 files · ~38,814 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 2 file(s) not represented in the graph (top: .ttf 2)
 
 ## Summary
-- 1224 nodes · 2565 edges · 65 communities (40 shown, 25 thin omitted)
-- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 109 edges (avg confidence: 0.94)
+- 1442 nodes · 3019 edges · 86 communities (50 shown, 36 thin omitted)
+- Extraction: 96% EXTRACTED · 4% INFERRED · 0% AMBIGUOUS · INFERRED: 122 edges (avg confidence: 0.94)
 - Token cost: 0 input · 0 output
 
 ## Community Hubs (Navigation)
-- models.py
 - .make_user
 - make_image
-- change_username
-- django_db
-- ratelimit.py
-- .login
-- pdf.py
-- validators.py
-- ShareLink
-- .post
-- views_public.py
-- Profile
-- forms_builder.py
-- Models
-- url
-- email_change.py
-- AdminActionTests
-- forms.py
-- admin.py
-- views_settings.py
-- completeness.py
 - views_dashboard.py
-- views_accounts.py
+- validators.py
+- django_db
+- hit
 - views_share.py
+- hide_profile
+- .login
+- ShareLink
+- views_public.py
+- .post
+- forms_builder.py
+- url
+- views_accounts.py
+- views_reports.py
+- views_settings.py
+- Models
+- AdminLoginRateLimitTests
+- accounts.py
 - ShareDashboardTests
-- views_export.py
+- checks.py
+- admin.py
+- LegacyUpgradeTests
+- TestCase
 - ProfilePageBase
-- views_counter.py
-- create_link
+- test_auth.py
+- pdf.py
 - expiry_from_choice
-- ProfileView
-- ExportTests
-- Base
-- MatchKeyTests
+- ratelimit.py
+- UsernameRedirect
+- change_username
+- views_counter.py
+- suspend_user
+- views_export.py
+- forms.py
+- create_link
 - record_view
+- FormCapTests
+- action
+- Profile
+- export_pdf
+- ExportTests
+- Project
+- match_key
+- is_bot
 - .make
 - BuilderBase
-- action
-- is_bot
+- settings.py
+- PinnedBehaviourTests
 - SessionTests
+- SignalTests
 - Education
 - .setUp
 - SectionCrudTests
 - SectionRulesTests
+- Base
 - ViewIntegrationTests
-- ordering.py
 - Global Constraints
-- create_inactive_account
+- link_callback
+- AdminUserTests
 - ProjectImageTests
 - ReorderTests
+- purge_cache.py
+- HardeningFixTests
+- LoggingConfigTests
+- PdfBase
+- PdfSizeLimitTests
 - PublicPrivacyTests
-- django_views_decorators_http
 - HiddenPhotoTests
 - NoLeakTests
-- django_shortcuts
 - Certification
-- report_profile
+- UniqueEmailUserChangeForm
+- 0027_suspend_legacy_inactive.py
+- secrets
+- summary
+- SettingsTests
 - DashboardPageTests
-- ProjectImage
 
 ## God Nodes (most connected - your core abstractions)
-1. `Profile` - 43 edges
+1. `Profile` - 49 edges
 2. `url()` - 35 edges
-3. `create_link()` - 25 edges
-4. `make_image()` - 25 edges
-5. `ShareDashboardTests` - 22 edges
-6. `ShareLink` - 20 edges
-7. `process_image()` - 20 edges
-8. `ExportViewTests` - 19 edges
-9. `Project` - 17 edges
-10. `record_view()` - 17 edges
+3. `create_link()` - 29 edges
+4. `make_image()` - 27 edges
+5. `hit()` - 24 edges
+6. `process_image()` - 23 edges
+7. `ShareDashboardTests` - 22 edges
+8. `ShareLink` - 20 edges
+9. `ExportViewTests` - 19 edges
+10. `Project` - 17 edges
 
 ## Surprising Connections (you probably didn't know these)
 - `Task 1: Foundation, accounts and email verification` --references--> `Profile`  [INFERRED]
@@ -91,193 +109,233 @@
   docs/plans/v1-plan.md → portman/models.py
 - `Models` --references--> `Profile`  [INFERRED]
   docs/architecture.md → portman/models.py
-- `Models` --references--> `Education`  [INFERRED]
+- `Models` --references--> `WorkExperience`  [INFERRED]
   docs/architecture.md → portman/models.py
-- `Task 2: Profile builder (dashboard CRUD)` --references--> `Education`  [INFERRED]
+- `Task 2: Profile builder (dashboard CRUD)` --references--> `WorkExperience`  [INFERRED]
   docs/plans/v1-plan.md → portman/models.py
 
 ## Import Cycles
 - None detected.
 
-## Communities (65 total, 25 thin omitted)
+## Communities (86 total, 36 thin omitted)
 
-### Community 0 - "models.py"
-Cohesion: 0.06
-Nodes (8): main(), generate_share_key(), Section, daily_rows(), _per_day(), totals(), section_urls(), stats_view()
-
-### Community 1 - ".make_user"
+### Community 0 - ".make_user"
 Cohesion: 0.05
-Nodes (11): delete_account(), _files(), make_token(), AuthTestCase, DeleteAccountTests, LoginTests, PasswordResetTests, signup_data() (+3 more)
+Nodes (12): apply_change(), _peek_uid(), make_token(), AuthTestCase, DeleteAccountTests, LoginTests, PasswordResetTests, signup_data() (+4 more)
 
-### Community 2 - "make_image"
-Cohesion: 0.08
-Nodes (15): blurred_data_uri(), _render(), _clean_copy(), _open_verified(), process_image(), _read(), ProfileEditTests, photo() (+7 more)
-
-### Community 3 - "change_username"
+### Community 1 - "make_image"
 Cohesion: 0.06
-Nodes (17): backfill(), _candidate(), Migration, create_missing_profiles(), Migration, _sanitize(), change_username(), UsernameChangeError (+9 more)
+Nodes (18): blurred_data_uri(), _render(), _clean_copy(), _open_verified(), process_image(), _read(), ProfileEditTests, photo() (+10 more)
+
+### Community 2 - "views_dashboard.py"
+Cohesion: 0.06
+Nodes (32): Migration, refuse_duplicate_emails(), Check, Completeness, compute(), _has_rows(), Suggestion, move() (+24 more)
+
+### Community 3 - "validators.py"
+Cohesion: 0.06
+Nodes (19): Migration, Migration, Migration, Migration, DateRangeTests, LimitTests, UsernameValidatorTests, _check_room() (+11 more)
 
 ### Community 4 - "django_db"
 Cohesion: 0.05
 Nodes (21): Migration, Migration, Migration, Migration, Migration, Migration, Migration, Migration (+13 more)
 
-### Community 5 - "ratelimit.py"
-Cohesion: 0.06
-Nodes (18): client_ip(), _count(), hit(), hit_user(), RateLimitTests, WindowExpiryTests, Backups, Before launch (+10 more)
+### Community 5 - "hit"
+Cohesion: 0.05
+Nodes (21): _bucket(), client_ip(), hit(), DatabaseCacheConcurrencyTests, worker(), PurgeCacheCommandTests, RateLimitTests, worker() (+13 more)
 
-### Community 6 - ".login"
+### Community 6 - "views_share.py"
+Cohesion: 0.08
+Nodes (22): ExpiryForm, backfill(), _candidate(), Migration, create_missing_profiles(), Migration, _sanitize(), get_user_profile() (+14 more)
+
+### Community 7 - "hide_profile"
+Cohesion: 0.06
+Nodes (10): hide_profile(), AdminLockRaceTests, stale_profile(), valid_then_admin_acts(), LockedProfileTests, AdminActionTests, Base, ModerationTests (+2 more)
+
+### Community 8 - ".login"
 Cohesion: 0.09
-Nodes (9): make_token(), send_change_email(), AccessTests, AccountLinkTests, Base, EmailChangeTests, PasswordTests, UsernameViewTests (+1 more)
+Nodes (8): make_token(), AccessTests, AccountLinkTests, Base, EmailChangeTests, PasswordTests, UsernameViewTests, EmailChangeFixTests
 
-### Community 7 - "pdf.py"
+### Community 10 - "ShareLink"
 Cohesion: 0.06
-Nodes (14): PortmanConfig, production_config_check(), build_context(), build_resume_pdf(), _items(), link_callback(), PdfError, profile_url() (+6 more)
-
-### Community 8 - "validators.py"
-Cohesion: 0.07
-Nodes (16): Migration, Migration, DateRangeTests, LimitTests, UsernameValidatorTests, _check_room(), validate_bio(), validate_date_range() (+8 more)
-
-### Community 9 - "ShareLink"
-Cohesion: 0.06
-Nodes (14): ShareLink, Meta, UsernameRedirect, build(), _project_entry(), serialize(), _value(), AdminSearchTests (+6 more)
-
-### Community 10 - ".post"
-Cohesion: 0.10
-Nodes (8): ExportViewTests, font_sizes(), HardeningFixTests, LayoutTests, ModernLongResumeTests, PdfBase, text_of(), UnicodeTests
+Nodes (9): ShareLink, Meta, AdminSearchTests, DashboardHeaderTests, LegalPagesTests, MissingProfileTests, ReportFromShareLinkTests, ResendFailureTests (+1 more)
 
 ### Community 11 - "views_public.py"
 Cohesion: 0.09
-Nodes (13): job_preferences(), portfolio_sections(), find_redirect(), Access, decide(), _apply_headers(), _countable(), _is_owner() (+5 more)
+Nodes (13): Request flow, job_preferences(), portfolio_sections(), find_redirect(), Access, _apply_headers(), _countable(), _is_owner() (+5 more)
 
-### Community 12 - "Profile"
-Cohesion: 0.11
-Nodes (10): Modules, Profile, hide_profile(), suspend_user(), unlock_profile(), unsuspend_user(), mark_verified(), LockedProfileTests (+2 more)
+### Community 12 - ".post"
+Cohesion: 0.14
+Nodes (5): ExportViewTests, font_sizes(), ModernLongResumeTests, text_of(), UnicodeTests
 
 ### Community 13 - "forms_builder.py"
 Cohesion: 0.10
 Nodes (19): AchievementForm, Meta, CertificationForm, Meta, CustomLinkForm, Meta, OwnedForm, ProfileEditForm (+11 more)
 
-### Community 14 - "Models"
-Cohesion: 0.10
-Nodes (19): Models, Portman architecture (v1), Request flow, URL map, Task 2: Profile builder (dashboard CRUD), SkillInline, WorkExperienceInline, Achievement (+11 more)
-
-### Community 15 - "url"
+### Community 14 - "url"
 Cohesion: 0.18
 Nodes (4): PreviewTests, SectionTests, url(), VisibilityMatrixTests
 
-### Community 16 - "email_change.py"
-Cohesion: 0.13
-Nodes (8): apply_change(), _fingerprint(), _peek_uid(), read_token(), read_token(), VerificationError, verify_email(), confirm_email_change()
+### Community 15 - "views_accounts.py"
+Cohesion: 0.12
+Nodes (9): DeleteAccountForm, delete_account(), LoginView, PasswordResetView, RateLimitedMixin, RegisterView, ResendVerificationView, too_many_requests() (+1 more)
 
-### Community 17 - "AdminActionTests"
+### Community 16 - "views_reports.py"
 Cohesion: 0.11
-Nodes (4): AdminActionTests, Base, ReportFormTests, StatsTests
+Nodes (5): ReportForm, admin_login(), csrf_failure(), media(), report_profile()
 
-### Community 18 - "forms.py"
+### Community 17 - "views_settings.py"
+Cohesion: 0.19
+Nodes (12): AccountPasswordForm, EmailChangeForm, UsernameChangeForm, send_change_email(), account(), _blank_forms(), change_email(), change_password() (+4 more)
+
+### Community 18 - "Models"
+Cohesion: 0.11
+Nodes (16): Models, Portman architecture (v1), URL map, Task 2: Profile builder (dashboard CRUD), Achievement, Meta, CustomLink, Meta (+8 more)
+
+### Community 19 - "AdminLoginRateLimitTests"
 Cohesion: 0.12
-Nodes (6): LoginForm, _PasswordConfirmedForm, SignUpForm, email_in_use(), find_user(), is_unverified()
+Nodes (4): hit_user(), AdminLoginRateLimitTests, LoginPerNameLimitTests, WindowExpiryTests
 
-### Community 19 - "admin.py"
-Cohesion: 0.13
-Nodes (16): AchievementAdmin, CertificationAdmin, CustomUserAdmin, EducationAdmin, ProfileInline, ProjectAdmin, ProjectInline, PublicationAdmin (+8 more)
+### Community 20 - "accounts.py"
+Cohesion: 0.11
+Nodes (8): LoginForm, create_inactive_account(), delete_account(), _files(), find_user(), is_unverified(), send_verification_email(), verification_url()
 
-### Community 20 - "views_settings.py"
-Cohesion: 0.21
-Nodes (12): AccountPasswordForm, EmailChangeForm, UsernameChangeForm, too_many_requests(), account(), _blank_forms(), change_email(), change_password() (+4 more)
-
-### Community 21 - "completeness.py"
+### Community 22 - "checks.py"
 Cohesion: 0.12
-Nodes (8): Check, Completeness, compute(), _has_rows(), Suggestion, CompletenessTests, CompletenessQueryTests, TemplateTests
+Nodes (4): PortmanConfig, production_config_check(), DeployCheckTests, ProductionConfigCheckTests
 
-### Community 22 - "views_dashboard.py"
-Cohesion: 0.25
-Nodes (17): add_project_image(), dashboard(), delete_project_image(), edit_profile(), _form_page(), _int_or_none(), _items(), move_project_image() (+9 more)
+### Community 23 - "admin.py"
+Cohesion: 0.16
+Nodes (13): AchievementAdmin, CertificationAdmin, CustomUserAdmin, EducationAdmin, ProjectAdmin, PublicationAdmin, SkillAdmin, ToolTechnologyAdmin (+5 more)
 
-### Community 23 - "views_accounts.py"
-Cohesion: 0.13
-Nodes (9): DeleteAccountForm, ResendVerificationForm, delete_account(), LoginView, PasswordResetView, RateLimitedMixin, RegisterView, ResendVerificationView (+1 more)
+### Community 24 - "LegacyUpgradeTests"
+Cohesion: 0.23
+Nodes (3): latest_targets(), LegacyUpgradeTests, migrate_to()
 
-### Community 24 - "views_share.py"
-Cohesion: 0.18
-Nodes (11): ExpiryForm, get_user_profile(), active_count(), _expiry_or_message(), _link_url(), _own_link(), qr_svg(), share() (+3 more)
+### Community 25 - "TestCase"
+Cohesion: 0.12
+Nodes (8): DashboardCacheTests, FindUserTests, InvalidProfileFormTests, PasswordResetLinkTests, RealCompletenessTests, ResendPerAddressTests, ShareLinkRaceTests, SignupNameTests
 
-### Community 26 - "views_export.py"
-Cohesion: 0.14
-Nodes (4): ExportForm, ExportOptions, export_pdf(), _page()
-
-### Community 27 - "ProfilePageBase"
+### Community 26 - "ProfilePageBase"
 Cohesion: 0.11
 Nodes (5): LandingTests, ProfilePageBase, QueryBoundTests, RoutingTests, SeoTests
 
-### Community 28 - "views_counter.py"
+### Community 27 - "test_auth.py"
 Cohesion: 0.18
-Nodes (7): DailyViewCount, Meta, _increment(), safe_record_view(), _salt(), summary(), visitor_hash()
+Nodes (3): _fingerprint(), read_token(), VerificationError
 
-### Community 29 - "create_link"
+### Community 28 - "pdf.py"
+Cohesion: 0.17
+Nodes (9): build_context(), build_resume_pdf(), check_budget(), _items(), PdfError, PdfTooLarge, profile_url(), selected_sections() (+1 more)
+
+### Community 29 - "expiry_from_choice"
+Cohesion: 0.15
+Nodes (4): expiry_from_choice(), ShareExpiryTests, CustomExpiryDstTests, ExpiryChoiceTests
+
+### Community 30 - "ratelimit.py"
+Cohesion: 0.16
+Nodes (6): _count(), _count_once(), _database_cache(), _digest(), hit_identifier(), _serialised()
+
+### Community 31 - "UsernameRedirect"
+Cohesion: 0.17
+Nodes (10): Task 5: Views, reports, admin, data export, DailyViewCount, Meta, ProfileView, Meta, UsernameRedirect, build(), _project_entry() (+2 more)
+
+### Community 32 - "change_username"
+Cohesion: 0.18
+Nodes (4): change_username(), UsernameChangeError, validate_change(), UsernameServiceTests
+
+### Community 33 - "views_counter.py"
+Cohesion: 0.17
+Nodes (6): Command, _purge_if_due(), purge_old_hashes(), safe_record_view(), _salt(), visitor_hash()
+
+### Community 34 - "suspend_user"
+Cohesion: 0.17
+Nodes (6): suspend_user(), unsuspend_user(), mark_verified(), read_token(), SuspendUnverifiedTests, verify_email()
+
+### Community 36 - "forms.py"
+Cohesion: 0.14
+Nodes (4): _PasswordConfirmedForm, ResendVerificationForm, SignUpForm, email_in_use()
+
+### Community 37 - "create_link"
 Cohesion: 0.19
 Nodes (3): create_link(), ShareHardeningTests, KeyTests
 
-### Community 30 - "expiry_from_choice"
+### Community 38 - "record_view"
+Cohesion: 0.26
+Nodes (5): _increment(), record_view(), OpportunisticPurgeTests, RecordTests, req()
+
+### Community 39 - "FormCapTests"
+Cohesion: 0.17
+Nodes (3): FormCapTests, TextCapTests, validate_long_text()
+
+### Community 40 - "action"
 Cohesion: 0.20
-Nodes (3): expiry_from_choice(), CustomExpiryDstTests, ExpiryChoiceTests
+Nodes (3): ProfileAdmin, ReportAdmin, unlock_profile()
 
-### Community 31 - "ProfileView"
-Cohesion: 0.17
-Nodes (6): Task 5: Views, reports, admin, data export, Command, ProfileView, Meta, _purge_if_due(), purge_old_hashes()
+### Community 42 - "Profile"
+Cohesion: 0.20
+Nodes (5): Modules, ProfileInline, Profile, create_user_profile(), delete_project_image_file()
 
-### Community 33 - "Base"
-Cohesion: 0.17
-Nodes (5): AdminPermissionTests, Base, OpportunisticPurgeTests, RedirectHeaderTests, UsernameIntegrityTests
+### Community 43 - "export_pdf"
+Cohesion: 0.21
+Nodes (4): ExportForm, ExportOptions, export_pdf(), _page()
 
-### Community 35 - "record_view"
-Cohesion: 0.40
-Nodes (3): record_view(), RecordTests, req()
+### Community 46 - "Project"
+Cohesion: 0.18
+Nodes (7): ProjectInline, SkillInline, Project, Meta, Skill, Meta, CompletenessTests
 
-### Community 37 - "BuilderBase"
+### Community 48 - "is_bot"
+Cohesion: 0.22
+Nodes (4): is_bot(), BotUaTests, IsBotTests, PurgeTests
+
+### Community 50 - "BuilderBase"
 Cohesion: 0.18
 Nodes (3): BuilderBase, VisibilityTests, FormValidationTests
 
-### Community 39 - "is_bot"
-Cohesion: 0.24
-Nodes (4): is_bot(), BotUaTests, IsBotTests, PurgeTests
-
-### Community 40 - "SessionTests"
+### Community 53 - "SessionTests"
 Cohesion: 0.20
 Nodes (3): HeaderTests, MediaServingTests, SessionTests
 
-### Community 41 - "Education"
+### Community 54 - "SignalTests"
+Cohesion: 0.20
+Nodes (3): CaptionTests, SignalTests, TempMedia
+
+### Community 55 - "Education"
 Cohesion: 0.25
 Nodes (6): EducationInline, EducationForm, Meta, Education, Meta, validate_year()
 
-### Community 47 - "Global Constraints"
+### Community 59 - "Base"
+Cohesion: 0.25
+Nodes (4): AdminPermissionTests, Base, RedirectHeaderTests, UsernameIntegrityTests
+
+### Community 61 - "Global Constraints"
 Cohesion: 0.29
 Nodes (6): Global Constraints, Portman v1 Implementation Plan, Task 1: Foundation, accounts and email verification, Task 3: Public profile, visibility and sharing, Task 4: Resume PDF export, Task 6: Hardening, docs and final polish
 
-### Community 48 - "create_inactive_account"
-Cohesion: 0.29
-Nodes (3): create_inactive_account(), send_verification_email(), verification_url()
+### Community 62 - "link_callback"
+Cohesion: 0.33
+Nodes (3): link_callback(), _within(), LinkCallbackTests
 
-### Community 56 - "Certification"
+### Community 74 - "Certification"
 Cohesion: 0.50
 Nodes (3): CertificationInline, Certification, Meta
 
 ## Knowledge Gaps
-- **25 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **36 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Profile` connect `Profile` to `models.py`, `.make_user`, `change_username`, `ShareLink`, `views_public.py`, `forms_builder.py`, `Models`, `forms.py`, `admin.py`, `views_dashboard.py`, `views_share.py`, `Global Constraints`, `create_inactive_account`, `PublicPrivacyTests`, `report_profile`?**
-  _High betweenness centrality (0.078) - this node is a cross-community bridge._
-- **Are the 25 inferred relationships involving `Profile` (e.g. with `Models` and `Modules`) actually correct?**
-  _`Profile` has 25 INFERRED edges - model-reasoned connections that need verification._
-- **Should `models.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06332992849846783 - nodes in this community are weakly interconnected._
-- **Why does `ShareLink` connect `ShareLink` to `models.py`, `Models`, `views_share.py`, `ShareDashboardTests`, `create_link`, `Global Constraints`?**
-  _High betweenness centrality (0.032) - this node is a cross-community bridge._
+- **Why does `Profile` connect `Profile` to `.make_user`, `views_dashboard.py`, `views_share.py`, `hide_profile`, `models.py`, `ShareLink`, `views_public.py`, `forms_builder.py`, `views_reports.py`, `Models`, `accounts.py`, `admin.py`, `test_auth.py`, `change_username`, `suspend_user`, `forms.py`, `action`, `Global Constraints`, `AdminUserTests`?**
+  _High betweenness centrality (0.107) - this node is a cross-community bridge._
+- **Are the 28 inferred relationships involving `Profile` (e.g. with `Models` and `Modules`) actually correct?**
+  _`Profile` has 28 INFERRED edges - model-reasoned connections that need verification._
 - **Should `.make_user` be split into smaller, more focused modules?**
-  _Cohesion score 0.051923076923076926 - nodes in this community are weakly interconnected._
-- **Why does `change_username()` connect `change_username` to `models.py`, `ShareLink`, `Profile`, `views_settings.py`?**
-  _High betweenness centrality (0.030) - this node is a cross-community bridge._
+  _Cohesion score 0.05004389815627744 - nodes in this community are weakly interconnected._
+- **Why does `PinnedBehaviourTests` connect `PinnedBehaviourTests` to `make_image`, `models.py`, `TestCase`, `suspend_user`, `SignalTests`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
 - **Should `make_image` be split into smaller, more focused modules?**
-  _Cohesion score 0.07510204081632653 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.061952074810052604 - nodes in this community are weakly interconnected._
+- **Why does `SignupTests` connect `.make_user` to `test_auth.py`, `Profile`?**
+  _High betweenness centrality (0.028) - this node is a cross-community bridge._
+- **Should `views_dashboard.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.06312098188194039 - nodes in this community are weakly interconnected._
