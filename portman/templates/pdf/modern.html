@@ -1,26 +1,27 @@
 <html><head><meta charset="utf-8"><title>{{ name }}</title>
 <style>
-{% include 'pdf/_page.html' with margin='1.5cm' font='Times-Roman' size='10px' h1='22px' h2='12px' gap='10px' %}
-td { vertical-align: top; }
-.side { background-color: #eef2f5; padding: 8px; width: 30%; }
-.main { padding-left: 14px; width: 70%; }
+{% include 'pdf/_page.html' with margin='1.5cm' size='10px' h1='22px' h2='12px' gap='10px' custom_page=True %}
+@page {
+  size: {{ page_size }};
+  @frame footer { -pdf-frame-content: foot; bottom: 0.8cm; left: 1.5cm; right: 1.5cm; height: 0.6cm; }
+  @frame side { -pdf-frame-content: sidebar; left: 1.5cm; top: 1.5cm; width: 5.4cm; bottom: 1.6cm; }
+  @frame main { left: 7.4cm; top: 1.5cm; right: 1.5cm; bottom: 1.6cm; }
+}
+#sidebar { background-color: #eef2f5; padding: 6px; }
 </style></head><body>
-<h1>{{ name }}</h1>
-{% if profile.headline %}<p class="headline">{{ profile.headline }}</p>{% endif %}
-<table width="100%" cellpadding="0" cellspacing="0"><tr>
-<td class="side">
+<div id="sidebar">
 {% if contact or web %}<h2>Contact</h2>
 {% for c in contact %}<p>{{ c }}</p>{% endfor %}{% for w in web %}<p>{{ w }}</p>{% endfor %}{% endif %}
 {% for key, title, items in sidebar_sections %}
 <h2>{{ title }}</h2>
 {% include 'pdf/_entries.html' %}
 {% endfor %}
-</td>
-<td class="main">
+</div>
+<h1>{{ name }}</h1>
+{% if profile.headline %}<p class="headline">{{ profile.headline }}</p>{% endif %}
 {% for key, title, items in main_sections %}
 <h2>{{ title }}</h2>
 {% include 'pdf/_entries.html' %}
 {% endfor %}
-</td></tr></table>
 <div id="foot">{{ profile_url }}</div>
 </body></html>

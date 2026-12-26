@@ -213,3 +213,52 @@ class LayoutTests(PdfBase):
         src = open(get_template('pdf/classic.html').origin.name).read()
         self.assertNotIn('<table', src)
         self.assertNotIn('<img', src)
+
+
+def font_sizes(data):
+    sizes = []
+
+    def visitor(text, cm, tm, font_dict, font_size):
+        if text.strip():
+            sizes.append(font_size * (abs(tm[3]) or 1) * (abs(cm[3]) or 1))
+
+    for page in PdfReader(io.BytesIO(data)).pages:
+        page.extract_text(visitor_text=visitor)
+    return sizes
+
+
+class ModernLongResumeTests(PdfBase):
+    def test_twenty_jobs_paginate_readably(self):
+        for i in range(20):
+            m.WorkExperience.objects.create(profile=self.p, company_name=f'LongCo{i}', position='Dev',
+                                            start_date=D(2010, 1, 1), description='word ' * 60)
+        r = self.post({'template': 'modern', 'sections': ['work_experience', 'skill']})
+        reader = PdfReader(io.BytesIO(r.content))
+        self.assertGreater(len(reader.pages), 1)
+        for page in reader.pages:
+            self.assertGreater(len(page.extract_text().strip()), 50)
+        self.assertGreaterEqual(min(font_sizes(r.content)), 5.9)
+        t = text_of(r)
+        self.assertIn('LongCo0', t)
+        self.assertIn('LongCo19', t)
+
+    def test_sidebar_content_not_lost_when_long(self):
+        for i in range(60):
+            m.CustomLink.objects.create(profile=self.p, label=f'Lnk{i}', url=f'https://x.example.com/{i}')
+        t = text_of(self.post({'template': 'modern', 'sections': ['link']}))
+        self.assertIn('Lnk0', t)
+        self.assertIn('Lnk59', t)
+
+
+class UnicodeTests(PdfBase):
+    def test_non_latin1_names_extract(self):
+        self.user.first_name, self.user.last_name = 'Łukasz', 'Dvořák'
+        self.user.save()
+        for tpl in pdf.TEMPLATES:
+            t = text_of(self.post({'template': tpl}))
+            self.assertIn('Łukasz Dvořák', t, tpl)
+
+    def test_cyrillic_and_greek(self):
+        self.p.headline = 'Инженер Ελληνικά'
+        self.p.save()
+        self.assertIn('Инженер Ελληνικά', text_of(self.post()))

@@ -21,6 +21,11 @@ SECTION_KEYS = (SUMMARY,) + tuple(s.key for s in SECTIONS)
 SIDEBAR_KEYS = ('skill', 'technology', 'link')   # modern template: shown in the left column
 
 
+FONT_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), 'fonts')
+FONT_URL_PREFIX = '/_pdf_fonts/'
+FONT_FILES = ('DejaVuSans.ttf', 'DejaVuSans-Bold.ttf')   # bundled, see fonts/LICENSE-DejaVu.txt
+
+
 class PdfError(Exception):
     """Rendering failed."""
 
@@ -103,6 +108,11 @@ def _within(path, root):
 def link_callback(uri, rel):
     """Map a resource URI to a local file under MEDIA_ROOT or STATIC_ROOT, else None."""
     parsed = urlparse(str(uri))
+    if parsed.path.startswith(FONT_URL_PREFIX) and not parsed.scheme and not parsed.netloc:
+        name = unquote(parsed.path[len(FONT_URL_PREFIX):])
+        if name in FONT_FILES:
+            return os.path.join(FONT_DIR, name)
+        return None
     if parsed.scheme or parsed.netloc or str(uri).startswith('//'):
         return None
     path = unquote(parsed.path)

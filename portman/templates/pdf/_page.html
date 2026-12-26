@@ -1,9 +1,11 @@
-@page {
+@font-face { font-family: DejaVu; src: url('/_pdf_fonts/DejaVuSans.ttf'); }
+@font-face { font-family: DejaVu; font-weight: bold; src: url('/_pdf_fonts/DejaVuSans-Bold.ttf'); }
+{% if not custom_page %}@page {
   size: {{ page_size }};
   margin: {{ margin }};
   @frame footer { -pdf-frame-content: foot; bottom: 0.8cm; margin-left: {{ margin }}; margin-right: {{ margin }}; height: 0.6cm; }
-}
-body { font-family: {{ font }}; font-size: {{ size }}; color: #111111; }
+}{% endif %}
+body { font-family: DejaVu; font-size: {{ size }}; color: #111111; }
 h1 { font-size: {{ h1 }}; margin: 0 0 2px 0; }
 h2 { font-size: {{ h2 }}; margin: {{ gap }} 0 2px 0; border-bottom: 0.5px solid #888888; }
 p { margin: 0 0 2px 0; }
