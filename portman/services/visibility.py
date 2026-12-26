@@ -25,6 +25,8 @@ def decide(profile, viewer, key, preview, now):
         return Access(full=True, noindex=profile.visibility != 'open',
                       owner_banner=profile.visibility != 'open')
     preview = is_owner and preview
+    if profile.locked_by_admin:   # an admin hide beats open visibility and every share key
+        return Access(full=False, preview=preview, key_attempted=bool(key))
     link = sharing.match_key(profile, key)
     if link is not None and link.is_usable(now):
         return Access(full=True, via_key=True, key_attempted=True, preview=preview)

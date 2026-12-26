@@ -53,6 +53,9 @@ def share(request):
 @require_POST
 def share_create(request):
     profile = request.user.profile
+    if profile.locked_by_admin:
+        messages.error(request, 'This profile was hidden after a review, so links cannot be created.')
+        return redirect('share')
     if sharing.active_count(profile) >= sharing.MAX_ACTIVE_LINKS:
         messages.error(request, f'You can have at most {sharing.MAX_ACTIVE_LINKS} active links. Turn one off first.')
         return redirect('share')
