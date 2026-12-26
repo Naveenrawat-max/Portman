@@ -15,10 +15,8 @@
         {% if i.role %}<p class="text-cyan-400 text-sm">{{ i.role }}</p>{% endif %}
         <p class="text-gray-300 mt-1 whitespace-pre-line">{{ i.description }}</p>
         {% if i.tools_used %}<p class="text-gray-400 text-sm mt-1">{{ i.tools_used }}</p>{% endif %}
-        <p class="text-sm mt-2 space-x-4">
-            {% if i.live_url %}<a href="{{ i.live_url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400">Live</a>{% endif %}
-            {% if i.repository_url %}<a href="{{ i.repository_url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400">Code</a>{% endif %}
-        </p>
+        {% if i.live_url %}{% include 'public/_link_preview.html' with url=i.live_url label='Live' %}{% endif %}
+        {% if i.repository_url %}{% include 'public/_link_preview.html' with url=i.repository_url label='Code' %}{% endif %}
         {% if i.images.all %}
         <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mt-3">
             {% for img in i.images.all %}
@@ -34,12 +32,12 @@
         {% elif key == 'certifications' %}
         <p class="text-white font-semibold">{{ i.title }}</p>
         <p class="text-gray-400 text-sm">{{ i.organization }} · {{ i.issue_date|date:"M Y" }}{% if i.expiration_date %} - {{ i.expiration_date|date:"M Y" }}{% endif %}</p>
-        {% if i.credential_url %}<a href="{{ i.credential_url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400 text-sm">View credential</a>{% endif %}
+        {% if i.credential_url %}{% include 'public/_link_preview.html' with url=i.credential_url label='View credential' %}{% endif %}
         {% elif key == 'publications' %}
         <p class="text-white font-semibold">{{ i.title }}</p>
         <p class="text-gray-400 text-sm">{{ i.publication_date|date:"M Y" }}</p>
         {% if i.description %}<p class="text-gray-300 mt-1 whitespace-pre-line">{{ i.description }}</p>{% endif %}
-        {% if i.link %}<a href="{{ i.link }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="text-cyan-400 text-sm">Read</a>{% endif %}
+        {% if i.link %}{% include 'public/_link_preview.html' with url=i.link label='Read' %}{% endif %}
         {% elif key == 'achievements' %}
         <p class="text-white font-semibold">{{ i.title }}</p>
         <p class="text-gray-400 text-sm">{{ i.date|date:"M Y" }}</p>

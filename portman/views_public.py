@@ -8,7 +8,7 @@ from django.utils.cache import add_never_cache_headers, patch_cache_control
 from django.views.decorators.http import require_safe
 
 from .models import Profile
-from .services import blur, username_change, views_counter, visibility
+from .services import blur, link_previews, username_change, views_counter, visibility
 from .services.sections_public import job_preferences, portfolio_sections
 
 NOINDEX = 'noindex, nofollow'
@@ -68,6 +68,9 @@ def public_profile(request, username):
     if access.full:
         context['show_report'] = not _is_owner(viewer, profile) and not access.preview
         context['sections'] = portfolio_sections(profile)
+        context['links'] = list(profile.links.all())
+        context['previews'] = link_previews.previews_for(link_previews.urls_from(
+            [profile, *context['links'], *(i for _, _, items in context['sections'] for i in items)]))
         context['job_preferences'] = job_preferences(profile)
         context['display_name'] = profile.user.get_full_name() or profile.username
         if not access.noindex and profile.profile_picture:

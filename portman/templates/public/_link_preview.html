@@ -1,0 +1,11 @@
+{% load link_previews %}{% if url|is_web_url %}{% with p=previews|lookup:url %}
+<a href="{{ url }}" target="_blank" rel="noopener noreferrer nofollow ugc" class="glass-card flex items-center gap-3 p-3 mt-2 hover:border-cyan-400">
+    {% if p.status == 'ok' and p.image %}<img src="{{ p.image.url }}" alt="" loading="lazy" class="w-20 h-20 rounded-lg object-cover shrink-0">{% endif %}
+    <span class="min-w-0 block">
+        {% if label %}<span class="block text-xs text-cyan-400">{{ label }}</span>{% endif %}
+        <span class="block text-white font-semibold truncate">{% if p.status == 'ok' and p.title %}{{ p.title }}{% else %}{{ url|hostname }}{% endif %}</span>
+        {% if p.status == 'ok' and p.description %}<span class="block text-gray-300 text-sm line-clamp-2">{{ p.description }}</span>{% endif %}
+        <span class="block text-gray-400 text-xs truncate">{% if p.status == 'ok' and p.site_name %}{{ p.site_name }} · {% endif %}{{ url }}</span>
+    </span>
+</a>
+{% endwith %}{% endif %}

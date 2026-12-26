@@ -14,7 +14,7 @@ from .services.profiles import get_user_profile
 from .forms_builder import ProfileEditForm
 from .models import Profile, Project, ProjectImage
 from .sections import BY_KEY, SECTIONS
-from .services import completeness, ordering, ratelimit, views_counter
+from .services import completeness, link_previews, ordering, ratelimit, views_counter
 from .services.images import process_image
 
 UPLOAD_LIMIT = 30      # project images per user per hour
@@ -36,7 +36,7 @@ def _project_image(profile, pk):
 # --- Dashboard page ---------------------------------------------------------
 def _items(section, profile):
     items = section.items(profile)
-    return items.prefetch_related('images') if section.key == 'project' else items
+    return list(items.prefetch_related('images') if section.key == 'project' else items)
 
 
 @login_required
@@ -44,11 +44,15 @@ def _items(section, profile):
 def dashboard(request):
     profile = _profile(request)
     now = timezone.now()
+    sections = [(s, _items(s, profile)) for s in SECTIONS]
+    previews = link_previews.previews_for(link_previews.urls_from(
+        [profile] + [item for _, items in sections for item in items]))
     return render(request, 'dashboard/index.html', {
         'profile': profile,
+        'previews': previews,
         'active_share_links': sum(1 for link in profile.share_links.all() if link.is_usable(now)),
         'completeness': completeness.compute(profile),
-        'sections': [(s, _items(s, profile)) for s in SECTIONS],
+        'sections': sections,
         'max_images': rules.MAX_PROJECT_IMAGES,
         'views': views_counter.summary(profile),
     })
@@ -174,6 +178,24 @@ def section_move(request, key, pk):
         return HttpResponseBadRequest('Invalid direction.')
     siblings = section.model.objects.filter(**section.filter_kwargs(profile))
     ordering.move(obj, siblings, direction, section.order_field)
+    return redirect('dashboard')
+
+
+# --- Link previews ------------------------------------------------------------
+REFRESH_LIMIT = 10
+REFRESH_WINDOW = 3600
+
+
+@login_required
+@require_POST
+def refresh_link_previews(request):
+    """Re-queue previews for the signed-in user's own links (10 per hour)."""
+    profile = _profile(request)
+    if not ratelimit.hit_user(request.user.pk, 'link_preview_refresh', REFRESH_LIMIT, REFRESH_WINDOW):
+        messages.error(request, 'Too many refreshes. Try again in an hour.')
+    else:
+        link_previews.requeue_for_profile(profile)
+        messages.success(request, 'Refreshing your link previews. They appear here and on your portfolio in a minute or two.')
     return redirect('dashboard')
 
 

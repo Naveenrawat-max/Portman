@@ -4,7 +4,7 @@ from django.contrib.auth.admin import UserAdmin
 from django.contrib.auth.forms import UserChangeForm
 from django.contrib.auth.models import User
 from .models import (
-    Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
+    LinkPreview, Profile, WorkExperience, Skill, Certification, Project, Report, UsernameRedirect,
     Achievement, Publication, ToolTechnology, Education
 )
 from .services import moderation
@@ -194,3 +194,23 @@ class ReportAdmin(admin.ModelAdmin):
 class UsernameRedirectAdmin(admin.ModelAdmin):
     list_display = ('old_username', 'profile', 'expires_at')
     search_fields = ('old_username', 'profile__username')
+
+
+@admin.register(LinkPreview)
+class LinkPreviewAdmin(admin.ModelAdmin):
+    """Cached link metadata: look, but do not edit. Reset a row to have it fetched again."""
+    list_display = ('url', 'status', 'fetched_at', 'fail_count', 'next_refresh_at')
+    list_filter = ('status',)
+    search_fields = ('url', 'title')
+    actions = ['reset_to_pending']
+
+    def get_readonly_fields(self, request, obj=None):
+        return [f.name for f in self.model._meta.fields]
+
+    def has_add_permission(self, request):
+        return False
+
+    @admin.action(description='Reset to pending (fetch again)')
+    def reset_to_pending(self, request, queryset):
+        count = queryset.update(status=LinkPreview.PENDING, fail_count=0, next_refresh_at=None)
+        self.message_user(request, f'{count} link previews will be fetched again.')

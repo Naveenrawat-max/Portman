@@ -37,6 +37,7 @@ urlpatterns = [
     path('dashboard/project-image/add/', dashboard.add_project_image, name='add_project_image'),
     path('dashboard/project-image/<int:pk>/delete/', dashboard.delete_project_image, name='delete_project_image'),
     path('dashboard/project-image/<int:pk>/move/', dashboard.move_project_image, name='move_project_image'),
+    path('dashboard/link-previews/refresh/', dashboard.refresh_link_previews, name='refresh_link_previews'),
     path('dashboard/share/', share.share, name='share'),
     path('dashboard/share/create/', share.share_create, name='share_create'),
     path('dashboard/share/<int:pk>/update/', share.share_update, name='share_update'),

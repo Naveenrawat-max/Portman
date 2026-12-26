@@ -72,6 +72,11 @@ def urls_for(obj):
     return [v for f in URL_FIELDS.get(type(obj), ()) if (v := getattr(obj, f, None))]
 
 
+def urls_from(objects):
+    """Raw URL values of already-loaded objects (no queries)."""
+    return [url for obj in objects for url in urls_for(obj)]
+
+
 def profile_urls(profile):
     """Every URL a profile currently uses, read fresh from the database."""
     urls = urls_for(profile)
