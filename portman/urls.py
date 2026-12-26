@@ -1,9 +1,11 @@
-from django.urls import path
+from django.urls import path, re_path
 from . import views
 from django.contrib.auth import views as auth_views
 from django.views.generic import TemplateView
 from . import views_accounts as accounts
 from . import views_dashboard as dashboard
+from . import views_public as public
+from . import views_share as share
 from .sections import SECTIONS
 
 
@@ -24,7 +26,8 @@ def section_urls():
 
 urlpatterns = [
     
-    path('', views.home, name='home'),
+    path('', public.home, name='home'),
+    path('robots.txt', public.robots_txt, name='robots_txt'),
     
     # Profile builder (views_dashboard)
     path('dashboard/', dashboard.dashboard, name='dashboard'),
@@ -34,11 +37,14 @@ urlpatterns = [
     path('dashboard/add-gallery-image/', dashboard.add_project_image, name='add_gallery_image'),
     path('dashboard/project-image/<int:pk>/delete/', dashboard.delete_project_image, name='delete_project_image'),
     path('dashboard/project-image/<int:pk>/move/', dashboard.move_project_image, name='move_project_image'),
+    path('dashboard/share/', share.share, name='share'),
+    path('dashboard/share/create/', share.share_create, name='share_create'),
+    path('dashboard/share/<int:pk>/update/', share.share_update, name='share_update'),
+    path('dashboard/share/<int:pk>/disable/', share.share_disable, name='share_disable'),
     *section_urls(),
     path('dashboard/export-resume-pdf/', views.export_resume_pdf, name='export_resume_pdf'),
 
     path('dashboard/edit-contact-info/', views.edit_contact_info, name='edit_contact_info'),
-    path('user/<int:user_id>/', views.user_details, name='user_details'),   
     path('dashboard/delete-account/', accounts.delete_account, name='delete_account'),
 
     # Accounts
@@ -56,4 +62,7 @@ urlpatterns = [
     # Static pages
     path('privacy/', TemplateView.as_view(template_name='privacy.html'), name='privacy'),
     path('terms/', TemplateView.as_view(template_name='terms.html'), name='terms'),
+
+    # Public profile: must stay last so it never shadows a real route.
+    re_path(r'^(?P<username>[A-Za-z0-9-]{3,30})/$', public.public_profile, name='public_profile'),
 ]

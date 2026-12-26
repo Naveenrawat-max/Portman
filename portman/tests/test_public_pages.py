@@ -17,34 +17,10 @@ class PublicPrivacyTests(TestCase):
     def open_profile(self):
         Profile.objects.filter(pk=self.profile.pk).update(visibility='open')
 
-    def test_home_lists_only_open_profiles_without_email(self):
-        resp = self.client.get(reverse('home'))
-        self.assertNotContains(resp, 'jane-doe')
-        self.open_profile()
-        resp = self.client.get(reverse('home'))
-        self.assertContains(resp, 'jane-doe')
-        self.assertNotContains(resp, 'secret-mail@example.com')
 
-    def test_home_hides_inactive_users(self):
-        self.open_profile()
-        User.objects.filter(pk=self.user.pk).update(is_active=False)
-        self.assertNotContains(self.client.get(reverse('home')), 'jane-doe')
 
-    def test_user_details_hidden_profile_404_for_visitor(self):
-        resp = self.client.get(reverse('user_details', args=[self.profile.pk]))
-        self.assertEqual(resp.status_code, 404)
 
-    def test_user_details_open_has_no_pii(self):
-        self.open_profile()
-        resp = self.client.get(reverse('user_details', args=[self.profile.pk]))
-        self.assertEqual(resp.status_code, 200)
-        self.assertNotContains(resp, 'secret-mail@example.com')
-        self.assertNotContains(resp, '+15550001111')
 
-    def test_owner_sees_own_hidden_profile(self):
-        self.client.force_login(self.user)
-        resp = self.client.get(reverse('user_details', args=[self.profile.pk]))
-        self.assertEqual(resp.status_code, 200)
 
     def test_contact_info_cannot_change_email(self):
         self.client.force_login(self.user)

@@ -2,8 +2,7 @@ import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.http import Http404
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect
 from django.views.decorators.csrf import csrf_protect
 from django.views.decorators.http import require_http_methods
 
@@ -21,19 +20,6 @@ def get_profile_picture(user):
     if user.profile.profile_picture:
         return user.profile.profile_picture.url
     return "/static/default-profile.png"
-
-# --- Public Pages ---
-def home(request):
-    profiles = Profile.objects.select_related('user').filter(
-        user__is_staff=False, user__is_superuser=False, user__is_active=True, visibility='open')
-    return render(request, 'index.html', {'profiles': profiles})
-
-def user_details(request, user_id):
-    profile = get_object_or_404(Profile, pk=user_id, user__is_active=True)
-    is_owner = request.user.is_authenticated and request.user.pk == profile.user_id
-    if profile.visibility != 'open' and not is_owner:
-        raise Http404
-    return render(request, 'dashboard.html', {'profile': profile, 'public': not is_owner})
 
 # --- Contact Info ---
 @login_required

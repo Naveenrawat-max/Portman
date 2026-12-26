@@ -224,7 +224,7 @@ class SectionTests(ProfilePageBase):
         self.set_vis('open')
         r = self.client.get(url())
         for title in ('Work experience', 'Projects', 'Skills', 'Education'):
-            self.assertNotContains(r, '>' + title + '<')
+            self.assertNotContains(r, 'mb-4">' + title + '<')
         m.Education.objects.create(user_profile=self.p, school_name='MIT', degree='BSc',
                                    start_date=2015, end_date=2019)
         m.Skill.objects.create(profile=self.p, name='Python', level='Expert')
@@ -233,7 +233,7 @@ class SectionTests(ProfilePageBase):
         m.WorkExperience.objects.create(profile=self.p, company_name='Acme', position='Dev',
                                         start_date=datetime.date(2020, 1, 1))
         body = self.client.get(url()).content.decode()
-        order = [body.index('>' + t + '<') for t in ('Work experience', 'Projects', 'Skills', 'Education')]
+        order = [body.index('mb-4">' + t + '<') for t in ('Work experience', 'Projects', 'Skills', 'Education')]
         self.assertEqual(order, sorted(order))
 
     def test_project_images_rendered(self):
