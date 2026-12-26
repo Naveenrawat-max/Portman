@@ -1,13 +1,13 @@
 """Public profile page, landing page and robots.txt. No sign-in required."""
 from django.contrib.auth.models import AnonymousUser
-from django.http import HttpResponse, HttpResponsePermanentRedirect
-from django.shortcuts import get_object_or_404, render
+from django.http import Http404, HttpResponse, HttpResponsePermanentRedirect
+from django.shortcuts import render
 from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.views.decorators.http import require_safe
 
 from .models import Profile
-from .services import blur, views_counter, visibility
+from .services import blur, username_change, views_counter, visibility
 from .services.sections_public import job_preferences, portfolio_sections
 
 NOINDEX = 'noindex, nofollow'
@@ -21,9 +21,13 @@ def _countable(request, viewer, profile, access):
     return request.method == 'GET' and not access.preview and not _is_owner(viewer, profile)
 
 
-def _load_profile(username):
-    return get_object_or_404(
-        Profile.objects.select_related('user'), username=username, user__is_active=True)
+def _old_username_redirect(request, username):
+    """301 from an old username to the current one while the redirect is active."""
+    old = username_change.find_redirect(username)
+    if old is None or not old.profile.user.is_active:
+        raise Http404
+    query = request.META.get('QUERY_STRING')
+    return HttpResponsePermanentRedirect(f'/{old.profile.username}/' + (f'?{query}' if query else ''))
 
 
 def _apply_headers(response, access):
@@ -43,7 +47,9 @@ def public_profile(request, username):
         query = request.META.get('QUERY_STRING')
         target = f'/{username.lower()}/' + (f'?{query}' if query else '')
         return HttpResponsePermanentRedirect(target)
-    profile = _load_profile(username)
+    profile = Profile.objects.select_related('user').filter(username=username, user__is_active=True).first()
+    if profile is None:
+        return _old_username_redirect(request, username)
     viewer = getattr(request, 'user', AnonymousUser())
     access = visibility.decide(
         profile, viewer, request.GET.get('k', ''), request.GET.get('preview') == '1', timezone.now())

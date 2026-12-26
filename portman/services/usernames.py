@@ -18,7 +18,19 @@ def is_taken(username, ignore_user=None):
     users = User.objects.filter(username__iexact=username)
     if ignore_user is not None:
         users = users.exclude(pk=ignore_user.pk)
-    return Profile.objects.filter(username=username).exists() or users.exists()
+    return (Profile.objects.filter(username=username).exists() or users.exists()
+            or _held_by_redirect(username, ignore_user))
+
+
+def _held_by_redirect(username, ignore_user):
+    """An old username stays reserved for its former owner while the redirect is active."""
+    from django.utils import timezone
+
+    from portman.models import UsernameRedirect
+    held = UsernameRedirect.objects.filter(old_username=username, expires_at__gt=timezone.now())
+    if ignore_user is not None:
+        held = held.exclude(profile__user=ignore_user)
+    return held.exists()
 
 
 def suggest_username(base, ignore_user=None):

@@ -8,6 +8,7 @@ from . import views_public as public
 from . import views_export as export
 from . import views_share as share
 from . import views_reports as reports
+from . import views_settings as settings_views
 from .sections import SECTIONS
 
 
@@ -46,6 +47,12 @@ urlpatterns = [
     path('dashboard/export-pdf/', export.export_pdf, name='export_pdf'),
 
     path('dashboard/edit-contact-info/', views.edit_contact_info, name='edit_contact_info'),
+    path('dashboard/account/', settings_views.account, name='account'),
+    path('dashboard/account/password/', settings_views.change_password, name='account_password'),
+    path('dashboard/account/email/', settings_views.change_email, name='account_email'),
+    path('dashboard/account/email/<str:token>/', settings_views.confirm_email_change, name='confirm_email_change'),
+    path('dashboard/account/username/', settings_views.change_username, name='account_username'),
+    path('dashboard/export-data/', settings_views.export_data, name='export_data'),
     path('dashboard/delete-account/', accounts.delete_account, name='delete_account'),
 
     # Accounts

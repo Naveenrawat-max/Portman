@@ -15,7 +15,7 @@
         {% include 'dashboard/_section.html' %}
     {% endfor %}
     <div class="glass p-6 flex justify-between items-center">
-        <span class="text-gray-300 text-sm">Need to leave?</span>
+        <a href="{% url 'account' %}" class="text-cyan-400 hover:text-cyan-300 text-sm"><i class="fas fa-cog mr-1"></i>Account settings</a>
         <a href="{% url 'delete_account' %}" class="text-red-400 hover:text-red-300 text-sm">Delete account</a>
     </div>
 </div>

@@ -2,9 +2,10 @@ from django import forms
 from .models import Profile, Report
 from django.contrib.auth.models import User
 from django.contrib.auth import authenticate
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordChangeForm
 from django.contrib.auth.password_validation import validate_password
 
+from .services import username_change
 from .services.accounts import email_in_use, find_user, is_unverified
 from .services.usernames import is_taken
 from .validators import validate_username
@@ -137,3 +138,54 @@ class ReportForm(forms.Form):
 
     def save(self, profile):
         return Report.objects.create(profile=profile, **self.cleaned_data)
+
+
+# --- Account settings ---
+class AccountPasswordForm(PasswordChangeForm):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name in ('old_password', 'new_password1', 'new_password2'):
+            self.fields[name].widget.attrs['class'] = INPUT_CLASS
+        self.fields['old_password'].widget.attrs.pop('autofocus', None)
+
+
+class _PasswordConfirmedForm(forms.Form):
+    password = forms.CharField(label='Current password', strip=False, widget=forms.PasswordInput(
+        attrs={'class': INPUT_CLASS, 'autocomplete': 'current-password'}))
+
+    def __init__(self, user, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.user = user
+
+    def clean_password(self):
+        password = self.cleaned_data['password']
+        if not self.user.check_password(password):
+            raise forms.ValidationError('Incorrect password.')
+        return password
+
+
+class EmailChangeForm(_PasswordConfirmedForm):
+    email = forms.EmailField(label='New email', widget=forms.EmailInput(
+        attrs={'class': INPUT_CLASS, 'autocomplete': 'email'}),
+        help_text='We send a confirmation link to this address. Your email changes after you click it.')
+
+    def clean_email(self):
+        email = self.cleaned_data['email'].strip().lower()
+        if email == self.user.email.lower():
+            raise forms.ValidationError('That is already your email.')
+        if email_in_use(email):
+            raise forms.ValidationError('An account with this email already exists.')
+        return email
+
+
+class UsernameChangeForm(_PasswordConfirmedForm):
+    username = forms.CharField(label='New username', max_length=30, widget=forms.TextInput(
+        attrs={'class': INPUT_CLASS, 'autocomplete': 'off'}),
+        help_text='3-30 lowercase letters, numbers or hyphens. Once every 30 days; '
+                  'your old link keeps redirecting for 90 days.')
+
+    def clean_username(self):
+        try:
+            return username_change.validate_change(self.user, self.cleaned_data['username'])
+        except username_change.UsernameChangeError as exc:
+            raise forms.ValidationError(str(exc))
