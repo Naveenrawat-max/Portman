@@ -21,23 +21,26 @@ def _sanitize(base):
 def create_missing_profiles(apps, schema_editor):
     User = apps.get_model('auth', 'User')
     Profile = apps.get_model('portman', 'Profile')
-    taken = {u.lower() for u in Profile.objects.values_list('username', flat=True)}
-    taken |= {u.lower() for u in User.objects.values_list('username', flat=True)}
+    # Two separate sets: profile names are what must stay unique (the DB constraint);
+    # login names only matter so that a new slug does not shadow someone else's login name.
+    profile_names = {u.lower() for u in Profile.objects.values_list('username', flat=True)}
+    login_names = {u.lower() for u in User.objects.values_list('username', flat=True)}
     for user in User.objects.filter(profile__isnull=True).order_by('pk'):
         root = _sanitize(user.username)
         while len(root) < USERNAME_MIN:
             root += '0'
         if root in RESERVED:
             root = f'{root}-1'[:USERNAME_MAX]
-        # The user's own login name does not block them from using it.
-        taken.discard(user.username.lower())
+        own = user.username.lower()
         current, n = root, 1
-        while current in taken or current in RESERVED:
+        while (current in profile_names or current in RESERVED
+               or (current in login_names and current != own)):
             n += 1
             suffix = f'-{n}'
             current = root[:USERNAME_MAX - len(suffix)].rstrip('-') + suffix
-        taken.add(current)
-        Profile.objects.create(user=user, username=current)
+        profile_names.add(current)
+        # Accounts that exist and are active predate verification, like 0019 treated them.
+        Profile.objects.create(user=user, username=current, email_verified=user.is_active)
 
 
 class Migration(migrations.Migration):

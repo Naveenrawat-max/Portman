@@ -52,6 +52,29 @@ class MissingProfileTests(TestCase):
         self.assertIn('legacy', names)
         self.assertIn('legacy-two-2', names)
 
+    def test_login_name_colliding_with_another_users_profile_name(self):
+        """D1: 'Bob' has profile 'bob'; profile-less 'bob' must not collide with it."""
+        bob_upper = User.objects.create_user('Bob', 'b1@example.com', PW)
+        Profile.objects.filter(user=bob_upper).update(username='bob')
+        bob_lower = User.objects.create_user('bobby-x', 'b2@example.com', PW)
+        Profile.objects.filter(user=bob_lower).delete()
+        User.objects.filter(pk=bob_lower.pk).update(username='bob')
+        mod = importlib.import_module('portman.migrations.0025_profiles_for_all_users')
+        mod.create_missing_profiles(django_apps, None)
+        created = Profile.objects.get(user__pk=bob_lower.pk)
+        self.assertEqual(created.username, 'bob-2')
+
+    def test_backfilled_profile_of_active_user_counts_as_verified(self):
+        mod = importlib.import_module('portman.migrations.0025_profiles_for_all_users')
+        mod.create_missing_profiles(django_apps, None)
+        self.assertTrue(Profile.objects.get(user=self.user).email_verified)
+
+    def test_backfilled_profile_of_inactive_user_is_not_verified(self):
+        User.objects.filter(pk=self.user.pk).update(is_active=False)
+        mod = importlib.import_module('portman.migrations.0025_profiles_for_all_users')
+        mod.create_missing_profiles(django_apps, None)
+        self.assertFalse(Profile.objects.get(user=self.user).email_verified)
+
 
 from datetime import timedelta
 from unittest import mock
